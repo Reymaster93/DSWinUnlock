@@ -1,21 +1,22 @@
 # Backlog
 
-## M1 · Parità del Manager
+## Servizio e interfaccia
 
-- [x] Core e scenari ripetibili con sostituti.
-- [x] Adattatore Windows e diagnostica WPF in sola lettura.
-- [x] Build con SDK .NET 10 e pacchetto Windows x64 con runtime incluso.
-- [x] Host in Sessione 0, log con rotazione e procedura di attivazione e rollback.
-- [ ] Eseguire in ambiente di prova autorizzato il confronto con lo script in Sessione 0, inclusi avvio, logon, lock, unlock, sospensione, riavvio, USB e Bluetooth.
+- [x] Leggere lo stato reale del servizio e mostrare Attiva e Disattiva.
+- [x] Rendere persistente la scelta tramite il tipo di avvio del servizio.
+- [x] Implementare il registro di ripristino HidHide e la separazione dell'istanza DS4Windows.
+- [ ] Collaudare i cambi di stato, lo stop e il recupero dopo crash su una macchina di prova.
 
-## M2 · Rilevamento e profili
+## Installazione autonoma
 
-- [ ] Individuare DualShock 4 e DualSense via USB e Bluetooth, inclusi più controller, senza indirizzi MAC hardcoded.
-- [ ] Mappare controller ai profili Xbox e PlayStation e verificare hotplug e riconnessioni.
-- [ ] Definire la gestione HidHide e la compatibilità con Steam.
+- [ ] Selezionare e qualificare il rilascio DS4Windows, HidHide e il backend virtuale con provenienza, firma, impronte e licenze.
+- [ ] Preparare il profilo dedicato e installare automaticamente solo le dipendenze mancanti, riprendendo dopo un riavvio.
+- [ ] Completare aggiornamento e disinstallazione conservando i componenti condivisi.
+- [ ] Collaudare su una macchina pulita e su una con DS4Windows e HidHide già in uso.
 
-## M3 · Uso quotidiano
+## Controller e accesso
 
-- [ ] Aggiungere UI tray e stato del controller.
-- [ ] Collaudare l'attivazione e il rollback con hardware reale e progettare il ripristino per la futura gestione di profili e HidHide.
-- [ ] Completare la revisione delle dipendenze e dei termini di redistribuzione.
+- [ ] Verificare DualShock 4 e DualSense via USB e Bluetooth prima dell'accesso, dopo blocco e sospensione.
+- [ ] Collegare con certezza l'output Xbox al processo dedicato e verificare input semplice sul tastierino.
+- [ ] Verificare la visibilità del dispositivo in Steam e nei giochi dopo lo sblocco.
+- [ ] Gestire più controller compatibili nello stesso momento.

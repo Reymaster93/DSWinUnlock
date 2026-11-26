@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param(
     [string]$Dotnet = 'dotnet',
-    [string]$OutputDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts\PadSwitch-win-x64')
+    [string]$OutputDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts\DSWinUnlock-dev-win-x64')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -16,34 +16,37 @@ $options = @('-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '-p:D
 Push-Location -LiteralPath $repo
 try {
     $appOptions = $options + @('-p:PublishSingleFile=true', '-p:IncludeNativeLibrariesForSelfExtract=true')
-    & $Dotnet publish 'src/PadSwitch.App/PadSwitch.App.csproj' @appOptions -o $output
+    & $Dotnet publish 'src/DSWinUnlock.App/DSWinUnlock.App.csproj' @appOptions -o $output
     if ($LASTEXITCODE -ne 0) { throw 'Creazione eseguibile WPF fallita.' }
-    & $Dotnet publish 'src/PadSwitch.Manager/PadSwitch.Manager.csproj' @options -o (Join-Path $output 'Manager')
-    if ($LASTEXITCODE -ne 0) { throw 'Creazione eseguibile Manager fallita.' }
+    & $Dotnet publish 'src/DSWinUnlock.Manager/DSWinUnlock.Manager.csproj' @options -o (Join-Path $output 'Service')
+    if ($LASTEXITCODE -ne 0) { throw 'Creazione eseguibile del servizio fallita.' }
 }
 finally {
     Pop-Location
 }
 
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'PadSwitch-Setup.ps1') -Destination $output
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DSWinUnlock-Setup.ps1') -Destination $output
 foreach ($file in 'README.md', 'LICENSE', 'DEPENDENCIES.md', 'PRD.md', 'ARCHITECTURE.md', 'BACKLOG.md') {
     Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $output
 }
 # Copy notices from the exact Microsoft runtime packages used during publish.
-$appProject = Join-Path $repo 'src/PadSwitch.App'
+$appProject = Join-Path $repo 'src/DSWinUnlock.App'
 $assets = Get-Content -Raw -LiteralPath (Join-Path $appProject 'obj/project.assets.json') | ConvertFrom-Json
-$deps = Get-Content -Raw -LiteralPath (Join-Path $appProject 'bin/Release/net10.0-windows/win-x64/PadSwitch.deps.json') |
+$deps = Get-Content -Raw -LiteralPath (Join-Path $appProject 'bin/Release/net10.0-windows/win-x64/DSWinUnlock.deps.json') |
     ConvertFrom-Json
 $noticeFiles = @{
-    'Microsoft.NETCore.App.Runtime.win-x64' = @('LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT')
-    'Microsoft.WindowsDesktop.App.Runtime.win-x64' = @('LICENSE')
+    'runtimepack.Microsoft.NETCore.App.Runtime.win-x64' = @('LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT')
+    'runtimepack.Microsoft.WindowsDesktop.App.Runtime.win-x64' = @('LICENSE')
+    'System.ServiceProcess.ServiceController' = @('THIRD-PARTY-NOTICES.TXT')
+    'System.Diagnostics.EventLog' = @('THIRD-PARTY-NOTICES.TXT')
 }
-foreach ($pack in $noticeFiles.Keys) {
-    $prefix = "runtimepack.$pack/"
+foreach ($library in $noticeFiles.Keys) {
+    $prefix = "$library/"
+    $pack = $library -replace '^runtimepack\.', ''
     $dependency = $deps.libraries.PSObject.Properties.Name | Where-Object { $_.StartsWith($prefix) }
-    if (!$dependency) { throw "Pacchetto runtime non trovato: $pack" }
+    if (!$dependency) { throw "Pacchetto non trovato: $pack" }
     $version = $dependency.Substring($prefix.Length)
-    foreach ($name in $noticeFiles[$pack]) {
+    foreach ($name in $noticeFiles[$library]) {
         $notice = $assets.packageFolders.PSObject.Properties.Name | ForEach-Object {
             Join-Path $_ (Join-Path $pack.ToLowerInvariant() (Join-Path $version $name))
         } | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1

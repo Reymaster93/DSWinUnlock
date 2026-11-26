@@ -1,19 +1,17 @@
 # Requisiti di prodotto
 
-PadSwitch deve consentire di usare un controller compatibile come Xbox virtuale nella schermata di blocco e come PlayStation nativo dopo lo sblocco. Il punto di partenza è il comportamento osservato con il Manager PowerShell esistente.
+DSWinUnlock porta su un PC pulito il flusso di accesso con controller compatibile e ritorno al controller nativo dopo lo sblocco. La configurazione DS4Windows-Switch già collaudata è un riferimento in sola lettura.
 
-## M1 · Manager testabile
+## Flusso utente
 
-- Leggere la sessione console attiva ogni secondo nel contesto operativo previsto, la Sessione 0.
-- Applicare immediatamente la modalità quando cambia e riconciliare task e cloak dopo dieci secondi dall'ultimo controllo riuscito.
-- Per LOCKED e UNKNOWN, attivare il cloak prima di richiedere l'avvio del task DS4Windows-Startup.
-- Per UNLOCKED, richiedere lo stop del task e mantenere il cloak finché esiste un processo DS4Windows in Sessione 0. Disattivare il cloak solo dopo la sua uscita.
-- Ritentare dopo gli errori e riferire cambi di stato, errori distinti e recupero.
-- Eseguire i casi di accettazione con clock e sistema simulati. La finestra WPF espone solo la diagnostica WTS.
+- Installare DSWinUnlock, collegare con USB o abbinare a Windows un controller e scegliere **Attiva**.
+- Riavviare o bloccare Windows. Il controller presenta l'output Xbox virtuale al tastierino PIN.
+- Dopo lo sblocco il controller fisico torna disponibile secondo le regole dell'utente.
+- Aprire la finestra per leggere lo stato effettivo del servizio. Usare **Attiva** o **Disattiva** per cambiarlo. La scelta persiste dopo il riavvio.
 
-## Evidenze dal sistema esistente
+## Compatibilità e recupero
 
-- Il trigger Logon parte troppo presto. Usando solo Unlock si perdono alcuni accessi. Il polling WTS copre entrambi i casi.
-- Steam.exe è già autorizzato in HidHide per evitare il mancato rilevamento dopo lo sblocco.
-- USB, Bluetooth, sospensione e riavvio sono stati provati sulla soluzione PowerShell. Il Bluetooth intermittente è tornato a funzionare dopo ricarica e riconnessione. La causa resta da accertare.
-- Il collaudo storico non attesta la compatibilità del porting C# con hardware reale.
+- Prima matrice di collaudo su Windows 11 x64 con DualShock 4 USB e Bluetooth e DualSense USB e Bluetooth.
+- Conservare profili, attività, driver e impostazioni di controller appartenenti ad altre applicazioni. Segnalare conflitti senza interrompere processi altrui.
+- Gestire installazione interrotta, riavvio richiesto, controller assente, riconnessione, blocco e sblocco ravvicinati e ripristino dopo crash.
+- Distinguere servizio attivo da controller pronto per il tastierino. Windows gestisce il PIN.

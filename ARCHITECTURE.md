@@ -2,18 +2,16 @@
 
 | Progetto | Responsabilità |
 | --- | --- |
-| PadSwitch.Core | Policy, orchestrazione, interfacce di sistema, clock monotono e notifiche |
-| PadSwitch.Windows | Lettore WTS e adattatore per task, processi e HidHide |
-| PadSwitch.App | Finestra WPF per diagnostica e comandi espliciti di attivazione, disattivazione e ripristino |
-| PadSwitch.Manager | Worker Windows in Sessione 0 e diagnostica da terminale |
-| PadSwitch.Tests | Runner di scenari deterministici con clock e sistema in memoria |
+| DSWinUnlock.Core | Decisione in base allo stato della console e regole di proprietà delle modifiche HidHide |
+| DSWinUnlock.Windows | Lettura WTS e controllo del servizio tramite le API del Gestore servizi di Windows |
+| DSWinUnlock.App | Stato effettivo del servizio e comandi Attiva e Disattiva |
+| DSWinUnlock.Manager | Eseguibile DSWinUnlock.Service, orchestrazione in Sessione 0 e adattatori per DS4Windows e HidHide |
+| DSWinUnlock.Tests | Scenari con controller, sessione e clock in memoria |
 
-Il core usa un solo ciclo seriale. Ogni iterazione legge WTS e, se serve, osserva cloak e task prima di agire. Il secondo di attesa decorre dalla fine di ogni iterazione. Un errore invalida la modalità applicata e consente un nuovo tentativo al poll successivo. Durante lo sblocco, il controllo del processo è ripetuto a ogni tentativo finché può essere disattivato il cloak.
+L'interfaccia legge lo stato e il tipo di avvio dal Gestore servizi. Il cambio avviene tramite la stessa applicazione avviata con elevazione, solo dopo la scelta dell'utente. Il tipo di avvio in Windows rende persistente la scelta. L'arresto del servizio prova a rimuovere l'emulazione e ripristinare la visibilità prima di confermare la disattivazione.
 
-Il lettore Windows usa WTSGetActiveConsoleSessionId e WTSQuerySessionInformationW con WTSSessionInfoEx. Verifica dimensione, livello e identificatore del buffer prima di leggere i flag. L'adattatore mutante interpreta solo le due risposte attese da HidHide, usa il modulo ScheduledTasks per leggere e comandare l'attività esistente e rileva i soli processi DS4Windows in Sessione 0. I comandi esterni hanno un timeout di 15 secondi.
+Il servizio legge la console fisica ogni secondo con WTS. Lo stato di accesso senza utente e quello bloccato richiedono la modalità PIN. Lo sblocco e lo stato WTS incerto richiedono il ripristino. A stato invariato, il servizio ricontrolla ogni cinque secondi. Il percorso prima del primo accesso va verificato su Windows pulito. [API WTS](https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-wtsgetactiveconsolesessionid)
 
-All'apertura la finestra esegue solo letture. I comandi di configurazione avviano lo script del pacchetto dopo la conferma e l'elevazione. PadSwitch.Manager usa un mutex per garantire un'unica istanza, registra gli eventi in un log con rotazione e rifiuta la modalità operativa fuori dalla Sessione 0. L'adattatore del worker verifica che il Manager PowerShell sia inattivo prima di riconciliare lo stato o comandare il task.
+L'adattatore cerca un singolo pad Sony supportato e avvia solo l'istanza DS4Windows dedicata in Program Files. Se trova un'altra istanza in esecuzione o più di un pad compatibile segnala il conflitto. La presenza di un nuovo slot Xbox è una verifica preliminare. Rimane da convalidare l'associazione all'istanza dedicata e l'input nella schermata PIN.
 
-Lo script di attivazione copia il worker in una nuova cartella sotto Program Files e registra l'attività PadSwitch-Manager. Disabilita e attende l'arresto del Manager PowerShell prima dell'avvio del nuovo task. Per la disattivazione lo script ferma PadSwitch, attende che DS4Windows termini in Sessione 0 e disattiva il filtro. Il rollback ferma e rimuove la nuova attività e avvia di nuovo quella precedente. Il riferimento locale è il Manager.ps1 dell'installazione DS4Windows-Switch.
-
-Riferimento per i flag WTS. [Microsoft Learn](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/ns-wtsapi32-wtsinfoex_level1_w)
+Il servizio registra su disco le proprie modifiche prima di cambiare HidHide. Il ripristino rimuove soltanto la voce dispositivo e l'eventuale autorizzazione introdotte da DSWinUnlock. Il filtro globale viene riportato a spento solo se era stato acceso da DSWinUnlock e nessuna regola di un altro dispositivo dipende da quel filtro. Le liste preesistenti in conflitto impediscono l'attivazione. [Comandi e portata delle regole HidHide](https://docs.nefarius.at/projects/HidHide/CLI-Usage/)

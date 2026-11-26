@@ -1,12 +1,13 @@
 using System.Runtime.InteropServices;
-using PadSwitch.Core;
+using DSWinUnlock.Core;
 
-namespace PadSwitch.Windows;
+namespace DSWinUnlock.Windows;
 
 public sealed class ConsoleSessionReader : ISessionReader
 {
     private const int WtsSessionInfoEx = 25;
     private const int WtsActive = 0;
+    private const int WtsUserName = 5;
 
     public SessionState Read()
     {
@@ -30,7 +31,7 @@ public sealed class ConsoleSessionReader : ISessionReader
                 return flags switch
                 {
                     0 => SessionState.Locked,
-                    1 when connection == WtsActive => SessionState.Unlocked,
+                    _ when connection == WtsActive => ReadUserState(id, flags),
                     _ => SessionState.Unknown
                 };
             }
@@ -43,6 +44,25 @@ public sealed class ConsoleSessionReader : ISessionReader
         catch (ExternalException)
         {
             return SessionState.Unknown;
+        }
+    }
+
+    private static SessionState ReadUserState(uint id, int flags)
+    {
+        if (!WTSQuerySessionInformationW(nint.Zero, id, WtsUserName, out var buffer, out var size))
+            return SessionState.Unknown;
+        try
+        {
+            if (buffer == nint.Zero || size < sizeof(char))
+                return SessionState.Unknown;
+            if (Marshal.ReadInt16(buffer) == 0)
+                return SessionState.SignIn;
+            return flags == 1 ? SessionState.Unlocked : SessionState.Unknown;
+        }
+        finally
+        {
+            if (buffer != nint.Zero)
+                WTSFreeMemory(buffer);
         }
     }
 

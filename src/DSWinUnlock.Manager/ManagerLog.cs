@@ -1,4 +1,4 @@
-namespace PadSwitch.Manager;
+namespace DSWinUnlock.Manager;
 
 internal sealed class ManagerLog(string path)
 {

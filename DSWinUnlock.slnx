@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/DSWinUnlock.Core/DSWinUnlock.Core.csproj" />
+  <Project Path="src/DSWinUnlock.Windows/DSWinUnlock.Windows.csproj" />
+  <Project Path="src/DSWinUnlock.App/DSWinUnlock.App.csproj" />
+  <Project Path="src/DSWinUnlock.Manager/DSWinUnlock.Manager.csproj" />
+  <Project Path="tests/DSWinUnlock.Tests/DSWinUnlock.Tests.csproj" />
+</Solution>

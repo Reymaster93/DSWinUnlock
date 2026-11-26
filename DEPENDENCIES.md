@@ -1,13 +1,12 @@
 # Provenienza e licenze
 
-| Componente | Origine verificata e stato |
+| Componente | Origine e stato |
 | --- | --- |
-| .NET 10 | SDK e runtime Microsoft. Microsoft documenta .NET come open source con licenze MIT e Apache 2.0 a seconda del materiale. [Provenienza](https://dotnet.microsoft.com/en-us/platform/open-source) |
-| WPF | Sorgente .NET Foundation su GitHub, licenza MIT. [Licenza](https://github.com/dotnet/wpf/blob/main/LICENSE.TXT) |
-| HidHide | Repository ufficiale Nefarius, licenza MIT del sorgente. L'adattatore usa la CLI già installata. [Licenza](https://github.com/nefarius/HidHide/blob/master/LICENSE) |
-| DS4Windows | L'adattatore usa l'attività già esistente. Il fork upstream Nefarius documenta GPL-3.0. Identità, fork, versione e provenienza del binario installato restano da verificare. [Repository Nefarius](https://github.com/nefarius/DS4Windows-schmaldeo) |
-| API WTS e ScheduledTasks | Componenti forniti da Windows, invocati localmente. [API WTS](https://learn.microsoft.com/en-us/windows/win32/api/wtsapi32/nf-wtsapi32-wtsquerysessioninformationw) · [ScheduledTasks](https://learn.microsoft.com/en-us/powershell/module/scheduledtasks/) |
+| .NET 10 e WPF | Runtime Microsoft. WPF è MIT. [Sorgente WPF](https://github.com/dotnet/wpf) |
+| System.ServiceProcess.ServiceController 10.0.15 | Pacchetto Microsoft MIT usato per ospitare e controllare il servizio. [Pacchetto](https://www.nuget.org/packages/System.ServiceProcess.ServiceController/10.0.15) |
+| System.Diagnostics.EventLog 10.0.15 | Dipendenza transitiva Microsoft MIT del pacchetto del servizio. [Pacchetto](https://www.nuget.org/packages/System.Diagnostics.EventLog/10.0.15) |
+| HidHide | CLI ufficiale Nefarius. Il sorgente della release v1.5.230.0 documenta i comandi usati dall'adattatore. [Release e codice](https://github.com/nefarius/HidHide/tree/v1.5.230.0) |
+| DS4Windows | Istanza dedicata a DSWinUnlock. La release, la provenienza del binario e la configurazione per la Sessione 0 devono essere qualificate prima di distribuirla. [Licenza GPL-3.0 del fork di riferimento](https://github.com/nefarius/DS4Windows-schmaldeo) |
+| Driver Xbox virtuale | La configurazione di riferimento usa ViGEmBus, ritirato a monte. Il backend per una nuova installazione resta da qualificare. [Fine del supporto](https://docs.nefarius.at/projects/ViGEm/End-of-Life/) |
 
-Il repository contiene il sorgente di PadSwitch e non dichiara pacchetti NuGet di terzi. Per eventuali artefatti redistribuiti, verificare release, hash e firma dove disponibili, licenze applicabili al binario e agli eventuali componenti inclusi, nonché avvisi e obblighi di disponibilità del sorgente. La licenza del repository a monte da sola non stabilisce la provenienza dell'installazione locale.
-
-Il pacchetto Windows x64 viene compilato con l'SDK ufficiale Microsoft e include i runtime Microsoft.NETCore.App e Microsoft.WindowsDesktop.App ripristinati con l'SDK. Il pacchetto include gli avvisi di licenza Microsoft e non contiene DS4Windows, HidHide o driver.
+Il pacchetto di sviluppo include solo codice DSWinUnlock, componenti Microsoft e i relativi avvisi. Prima di distribuire dipendenze aggiuntive, verificare release esatta, hash, firma, licenza e obblighi di redistribuzione.

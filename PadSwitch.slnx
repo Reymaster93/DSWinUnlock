@@ -1,7 +1,0 @@
-<Solution>
-  <Project Path="src/PadSwitch.Core/PadSwitch.Core.csproj" />
-  <Project Path="src/PadSwitch.Windows/PadSwitch.Windows.csproj" />
-  <Project Path="src/PadSwitch.App/PadSwitch.App.csproj" />
-  <Project Path="src/PadSwitch.Manager/PadSwitch.Manager.csproj" />
-  <Project Path="tests/PadSwitch.Tests/PadSwitch.Tests.csproj" />
-</Solution>
