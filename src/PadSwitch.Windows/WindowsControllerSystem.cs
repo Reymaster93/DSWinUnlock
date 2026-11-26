@@ -3,8 +3,7 @@ using PadSwitch.Core;
 
 namespace PadSwitch.Windows;
 
-// Integration adapter. The desktop app does not construct it.
-public sealed class WindowsControllerSystem : IControllerSystem
+public sealed class WindowsControllerSystem(bool requireLegacyInactive = false) : IControllerSystem
 {
     private readonly string hidHideCli = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
@@ -19,6 +18,11 @@ public sealed class WindowsControllerSystem : IControllerSystem
         "$tasks = @(Get-ScheduledTask -TaskName 'DS4Windows-Startup'); " +
         "if ($tasks.Count -ne 1) { throw 'Expected exactly one DS4Windows-Startup task' }; ";
 
+    private const string CheckLegacy =
+        "$legacy = @(Get-ScheduledTask | Where-Object TaskName -eq 'DS4Windows-Manager'); " +
+        "if ($legacy | Where-Object { $_.Settings.Enabled -or $_.State -eq 'Running' }) " +
+        "{ throw 'Il Manager PowerShell e ancora abilitato o in esecuzione.' }; ";
+
     public async Task<bool> ReadCloakAsync(CancellationToken token) =>
         (await RunAsync(hidHideCli, token, "--cloak-state")) switch
         {
@@ -27,11 +31,32 @@ public sealed class WindowsControllerSystem : IControllerSystem
             var result => throw new InvalidOperationException($"Stato HidHide inatteso: {result}")
         };
 
+    public Task<string> ReadTaskStateAsync(CancellationToken token) =>
+        RunTaskCommandAsync("$tasks[0].State.ToString()", token);
+
+    public static async Task<(ManagerTaskState PadSwitch, ManagerTaskState Legacy)> ReadManagersAsync(
+        CancellationToken token)
+    {
+        const string command =
+            "$ErrorActionPreference = 'Stop'; $tasks = @(Get-ScheduledTask -TaskPath '\\'); " +
+            "foreach ($name in 'PadSwitch-Manager','DS4Windows-Manager') { " +
+            "$task = $tasks | Where-Object TaskName -eq $name; " +
+            "if (!$task) { 'Missing' } elseif ($task.State -in 'Running','Queued') { 'Running' } " +
+            "elseif ($task.Settings.Enabled) { 'Enabled' } else { 'Disabled' } }";
+        var statuses = (await RunAsync(PowerShell, token, "-NoProfile", "-NonInteractive", "-Command", command))
+            .Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
+        if (statuses.Length != 2 || !Enum.TryParse(statuses[0], out ManagerTaskState padSwitch) ||
+            !Enum.TryParse(statuses[1], out ManagerTaskState legacy))
+            throw new InvalidOperationException("Stato dei Manager non riconosciuto.");
+        return (padSwitch, legacy);
+    }
+
     public async Task<bool> IsTaskRunningAsync(CancellationToken token) =>
-        (await RunTaskCommandAsync("if ($tasks[0].State -eq 'Running') { 'running' } else { 'idle' }", token)) switch
+        (await ReadTaskStateAsync(token)) switch
         {
-            "running" => true,
-            "idle" => false,
+            "Running" or "Queued" => true,
+            "Ready" => false,
+            "Disabled" => throw new InvalidOperationException("L'attività DS4Windows-Startup è disabilitata."),
             var result => throw new InvalidOperationException($"Stato attività inatteso: {result}")
         };
 
@@ -71,8 +96,9 @@ public sealed class WindowsControllerSystem : IControllerSystem
         }
     }
 
-    private static Task<string> RunTaskCommandAsync(string command, CancellationToken token) =>
-        RunAsync(PowerShell, token, "-NoProfile", "-NonInteractive", "-Command", GetTask + command);
+    private Task<string> RunTaskCommandAsync(string command, CancellationToken token) =>
+        RunAsync(PowerShell, token, "-NoProfile", "-NonInteractive", "-Command",
+            GetTask + (requireLegacyInactive ? CheckLegacy : "") + command);
 
     private static async Task<string> RunAsync(string path, CancellationToken token, params string[] arguments)
     {
@@ -117,3 +143,5 @@ public sealed class WindowsControllerSystem : IControllerSystem
         }
     }
 }
+
+public enum ManagerTaskState { Missing, Disabled, Enabled, Running }

@@ -4,7 +4,8 @@
 
 - [x] Core e scenari ripetibili con sostituti.
 - [x] Adattatore Windows e diagnostica WPF in sola lettura.
-- [ ] Build completa con SDK .NET 10 e verifica visiva della finestra.
+- [x] Build con SDK .NET 10 e pacchetto Windows x64 con runtime incluso.
+- [x] Host in Sessione 0, log con rotazione e procedura di attivazione e rollback.
 - [ ] Eseguire in ambiente di prova autorizzato il confronto con lo script in Sessione 0, inclusi avvio, logon, lock, unlock, sospensione, riavvio, USB e Bluetooth.
 
 ## M2 · Rilevamento e profili
@@ -15,7 +16,6 @@
 
 ## M3 · Uso quotidiano
 
-- [ ] Aggiungere host in Sessione 0 e log persistenti con rotazione.
 - [ ] Aggiungere UI tray e stato del controller.
-- [ ] Definire attivazione esplicita e rollback verificato di task, profili e HidHide.
+- [ ] Collaudare l'attivazione e il rollback con hardware reale e progettare il ripristino per la futura gestione di profili e HidHide.
 - [ ] Completare la revisione delle dipendenze e dei termini di redistribuzione.
