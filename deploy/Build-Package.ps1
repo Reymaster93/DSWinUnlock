@@ -34,6 +34,9 @@ $appProject = Join-Path $repo 'src/DSWinUnlock.App'
 $assets = Get-Content -Raw -LiteralPath (Join-Path $appProject 'obj/project.assets.json') | ConvertFrom-Json
 $deps = Get-Content -Raw -LiteralPath (Join-Path $appProject 'bin/Release/net10.0-windows/win-x64/DSWinUnlock.deps.json') |
     ConvertFrom-Json
+$serviceDeps = Get-Content -Raw -LiteralPath (Join-Path $output 'Service/DSWinUnlock.Service.deps.json') |
+    ConvertFrom-Json
+$libraryNames = @($deps.libraries.PSObject.Properties.Name) + @($serviceDeps.libraries.PSObject.Properties.Name)
 $noticeFiles = @{
     'runtimepack.Microsoft.NETCore.App.Runtime.win-x64' = @('LICENSE.TXT', 'THIRD-PARTY-NOTICES.TXT')
     'runtimepack.Microsoft.WindowsDesktop.App.Runtime.win-x64' = @('LICENSE')
@@ -43,9 +46,9 @@ $noticeFiles = @{
 foreach ($library in $noticeFiles.Keys) {
     $prefix = "$library/"
     $pack = $library -replace '^runtimepack\.', ''
-    $dependency = $deps.libraries.PSObject.Properties.Name | Where-Object { $_.StartsWith($prefix) }
-    if (!$dependency) { throw "Pacchetto non trovato: $pack" }
-    $version = $dependency.Substring($prefix.Length)
+    $dependency = @($libraryNames | Where-Object { $_.StartsWith($prefix) } | Select-Object -Unique)
+    if ($dependency.Count -ne 1) { throw "Versione di pacchetto non univoca: $pack" }
+    $version = $dependency[0].Substring($prefix.Length)
     foreach ($name in $noticeFiles[$library]) {
         $notice = $assets.packageFolders.PSObject.Properties.Name | ForEach-Object {
             Join-Path $_ (Join-Path $pack.ToLowerInvariant() (Join-Path $version $name))
