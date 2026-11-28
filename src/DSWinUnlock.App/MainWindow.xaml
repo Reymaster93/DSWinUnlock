@@ -11,6 +11,8 @@
                  TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
       <TextBlock x:Name="ServiceDetail" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="Collapsed" />
       <WrapPanel>
+        <Button x:Name="InstallButton" Content="Installa" MinWidth="96" Padding="14,7" Margin="0,0,0,8"
+                Click="Install" Visibility="Collapsed" IsEnabled="False" />
         <Button x:Name="EnableButton" Content="Attiva" MinWidth="96" Padding="14,7" Margin="0,0,8,8"
                 Click="Enable" IsEnabled="False" />
         <Button x:Name="DisableButton" Content="Disattiva" MinWidth="96" Padding="14,7" Margin="0,0,0,8"

@@ -1,32 +1,52 @@
 # DSWinUnlock
 
-**DSWinUnlock è progettato per usare un controller PlayStation con il tastierino del PIN di Windows.** L'obiettivo è un'installazione autonoma per Windows 11 x64 con tastierino gamepad disponibile. DSWinUnlock gestisce l'emulazione Xbox durante l'accesso e il blocco. Dopo lo sblocco ripristina la visibilità del controller fisico secondo la configurazione del PC. Il PIN viene inserito e verificato nella schermata di Windows.
+DSWinUnlock ti permette di usare un controller PlayStation sul tastierino del PIN di Windows 11. Quando la console è bloccata o attende il primo accesso, il servizio presenta il controller come un pad Xbox virtuale. Dopo lo sblocco ripristina la modalità nativa per i giochi. Inserisci il PIN sul tastierino di Windows Hello, che gestisce l’autenticazione.
 
-## Finestra e servizio
+## Scarica e installa
 
-All'apertura, la finestra legge dal Gestore servizi di Windows se il servizio **DSWinUnlock** è installato, in esecuzione o disattivato. Aggiorna lo stato anche se il servizio cambia mentre la finestra è aperta.
+**[Scarica DSWinUnlock v1.0.0 per Windows 11 x64](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.0.0/DSWinUnlock-1.0.0-win-x64.zip)** · [Note di rilascio](https://github.com/Reymaster93/DSWinUnlock/releases/tag/v1.0.0) · [Impronta SHA-256](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.0.0/DSWinUnlock-1.0.0-win-x64.zip.sha256)
 
-- **Attiva** avvia il servizio e ne abilita l'avvio automatico.
-- **Disattiva** ripristina le modifiche associate alla commutazione e arresta il servizio. La disattivazione persiste dopo il riavvio.
+Servono **Windows 11 x64 24H2 o successivo** con il tastierino gamepad di Windows Hello PIN già disponibile, un account amministratore, Internet durante il setup e un solo DualShock 4 originale o DualSense standard. Tieni disponibili tastiera e mouse o un altro metodo di accesso mentre provi il controller.
 
-Il cambio di stato richiede l'autorizzazione amministrativa di Windows. La finestra può essere chiusa mentre il servizio è attivo.
+1. Scarica lo ZIP dagli asset della release. Per verificarlo, confronta il valore nel file `.sha256` con `Get-FileHash -Algorithm SHA256 .\DSWinUnlock-1.0.0-win-x64.zip`.
+2. Nelle **Proprietà** dello ZIP, seleziona **Sblocca** se Windows mostra l’opzione, poi usa **Estrai tutto**. Il pacchetto include l’eseguibile e i file necessari al setup. L’eseguibile DSWinUnlock è privo di firma Authenticode.
+3. Apri **`DSWinUnlock.exe`** nella cartella estratta, premi **Installa** e conferma la richiesta di Windows. Il setup scarica le dipendenze mancanti dai rispettivi manutentori, verifica i file e registra il servizio con l’avvio disabilitato.
+4. Se il setup richiede un riavvio, riavvia Windows, riapri lo stesso eseguibile dalla cartella estratta e premi di nuovo **Installa**. Ripeti finché l’installazione è completata. L’app installata si trova in `C:\Program Files\DSWinUnlock\DSWinUnlock.exe`.
+5. Collega il controller e premi **Attiva**. Usa `Win+L` e attendi che il controller sia pronto prima di aprire il tastierino del PIN.
 
-## Stato dello sviluppo
+## Uso e compatibilità
 
-La finestra e il servizio Windows sono implementati. Il pacchetto di sviluppo contiene la finestra, il servizio e uno script per registrare il servizio disattivato. Il servizio richiede l'istanza DS4Windows dedicata con il profilo di accesso e una versione compatibile di HidHide e del driver Xbox virtuale. Il pacchetto preparato con -Lab include il setup di prova per scaricare e preparare queste dipendenze su un PC separato. La convalida e la scelta di una combinazione distribuibile restano da completare.
+- **Attiva** avvia il servizio e abilita l’avvio automatico. Puoi chiudere la finestra dopo aver attivato il servizio.
+- **Disattiva** ripristina le modifiche alla visibilità del controller, arresta il servizio e disabilita l’avvio automatico. Puoi riattivarlo in seguito.
+- Se il setup segnala un conflitto con un driver, un runtime o DS4Windows-Switch, segui il messaggio mostrato. Chiudi eventuali altre istanze di DS4Windows prima di provare la commutazione.
+- Se il controller non risponde sul tastierino, accedi con il metodo alternativo. Controlla lo stato nella finestra e, se serve, il log in `C:\Program Files\DSWinUnlock\Service\service.log`.
 
-Il rilevamento include gli identificativi di DualShock 4 e DualSense. Il percorso USB/Bluetooth sulla schermata PIN, il ripristino con regole HidHide preesistenti e il comportamento dei giochi dopo lo sblocco richiedono un collaudo su Windows e controller reali.
+La combinazione di questa release usa **DS4Windows 3.9.9, HidHide 1.5.230 e ViGEmBus 1.22.0**. Il motore richiede .NET Desktop Runtime 8.0.34 e Visual C++ Redistributable x64. **.NET 8 e ViGEmBus sono fuori supporto.** Il pacchetto include il runtime .NET 10 dell’app e del servizio. Le dipendenze del controller arrivano dai download originali. [Versioni, fonti e licenze](DEPENDENCIES.md)
 
-## Compilare dal sorgente
+I test automatici coprono commutazione, ripristino delle regole HidHide e decisioni del setup. Per verificare una combinazione specifica di PC, controller e collegamento USB o Bluetooth, usa il [protocollo su PC fisico](https://github.com/Reymaster93/DSWinUnlock/blob/v1.0.0/deploy/LAB.md), incluso nello ZIP come `LAB.md`.
 
-Serve il [SDK .NET 10](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
+<details>
+<summary>Installazione da PowerShell o diagnosi del setup</summary>
+
+Apri Windows PowerShell a 64 bit come amministratore nella cartella estratta ed esegui lo stesso setup richiamato dall’app.
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\DSWinUnlock-Setup.ps1 -Mode LabInstall
+```
+
+Il codice di uscita `3010` indica un riavvio richiesto. Il setup riusa le dipendenze compatibili già installate.
+
+</details>
+
+## Compila dai sorgenti
+
+Installa il [SDK .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0) ed esegui questi comandi su Windows.
 
 ```powershell
 dotnet build DSWinUnlock.slnx
 dotnet run --project tests/DSWinUnlock.Tests
-.\deploy\Build-Package.ps1
+.\tests\Setup.Tests.ps1
+.\deploy\Build-Package.ps1 -Lab
 ```
 
-Per preparare il pacchetto con il setup da laboratorio, usa `.\deploy\Build-Package.ps1 -Lab`. Lo script produce la cartella `artifacts/DSWinUnlock-lab-win-x64`. Il [protocollo di collaudo su PC fisico](deploy/LAB.md) è incluso come `LAB.md`.
-
-I test usano sostituti in memoria. Il servizio resta fermo se il pacchetto viene solo compilato o estratto.
+L’ultimo comando genera il pacchetto installabile in `artifacts/DSWinUnlock-lab-win-x64`. Compilarlo o estrarlo lascia il servizio fermo. [Architettura](ARCHITECTURE.md) · [Licenza MIT](LICENSE)

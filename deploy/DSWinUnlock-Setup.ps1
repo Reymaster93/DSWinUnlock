@@ -3,7 +3,8 @@
 [CmdletBinding()]
 param(
     [ValidateSet('Status', 'Install', 'LabInstall')]
-    [string]$Mode = 'Status'
+    [string]$Mode = 'Status',
+    [switch]$ShowErrors
 )
 
 $ErrorActionPreference = 'Stop'
@@ -27,6 +28,10 @@ try {
     if (Test-Path -LiteralPath $destination) { throw 'La cartella di installazione esiste gia.' }
 
     $payload = @('DSWinUnlock.exe', 'Service')
+    $payload += @(Get-ChildItem -LiteralPath $PSScriptRoot -File | Where-Object {
+        $_.Name -in 'LICENSE', 'DEPENDENCIES.md' -or
+        $_.Name -match '^(Microsoft\.(NETCore|WindowsDesktop)\.App\.Runtime\.win-x64|System\.(Diagnostics\.EventLog|ServiceProcess\.ServiceController))\.\d+\.\d+\.\d+\.(LICENSE(\.TXT)?|THIRD-PARTY-NOTICES\.TXT)$'
+    } | Select-Object -ExpandProperty Name)
     if (!$lab -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Engine') -PathType Container)) {
         $payload += 'Engine'
     }
@@ -80,6 +85,13 @@ try {
     }
 
     Write-Output "DSWinUnlock installato in $destination. Il servizio e disattivato."
+}
+catch {
+    if ($ShowErrors) {
+        Write-Host $_.Exception.Message -ForegroundColor Red
+        $null = Read-Host 'Premi Invio per chiudere'
+    }
+    throw
 }
 finally {
     if ($locked) { $mutex.ReleaseMutex() }
