@@ -30,6 +30,10 @@ Dopo il download, estrai lo ZIP, apri `DSWinUnlock.exe` e premi **Installa**.
 
 ## Uso e compatibilità
 
+![Schermata del tastierino PIN di Windows](https://learn-attachment.microsoft.com/api/attachments/df99959d-4288-47d3-98c7-d0c14e786b8a?platform=QnA)
+
+*Schermata di riferimento da Microsoft Q&A.*
+
 ```mermaid
 flowchart TD
     A["Primo accesso o Windows bloccato"] --> B["DSWinUnlock presenta il controller PlayStation come pad Xbox virtuale"]
