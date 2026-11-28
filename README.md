@@ -30,6 +30,14 @@ Dopo il download, estrai lo ZIP, apri `DSWinUnlock.exe` e premi **Installa**.
 
 ## Uso e compatibilità
 
+```mermaid
+flowchart TD
+    A["Primo accesso o Windows bloccato"] --> B["DSWinUnlock presenta il controller PlayStation come pad Xbox virtuale"]
+    B --> C["Inserisci il PIN con il controller"]
+    C --> D["Windows Hello verifica il PIN e sblocca la sessione"]
+    D --> E["DSWinUnlock ripristina il controller PlayStation per i giochi"]
+```
+
 - **Attiva** avvia il servizio e abilita l’avvio automatico. Puoi chiudere la finestra dopo aver attivato il servizio.
 - **Disattiva** ripristina le modifiche alla visibilità del controller, arresta il servizio e disabilita l’avvio automatico. Puoi riattivarlo in seguito.
 - Se il setup segnala un conflitto con un driver, un runtime o DS4Windows-Switch, segui il messaggio mostrato. Chiudi eventuali altre istanze di DS4Windows prima di provare la commutazione.
