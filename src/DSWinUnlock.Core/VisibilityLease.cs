@@ -1,6 +1,6 @@
 namespace DSWinUnlock.Core;
 
-public sealed record VisibilityLease(string Device, bool EnableCloak, bool RegisterEngine)
+public sealed record VisibilityLease(string Device, bool EnableCloak, bool RegisterEngine, bool HideDevice = true)
 {
     public static VisibilityLease Acquire(string device, bool cloak, bool inverse,
         IReadOnlySet<string> hidden, bool engineRegistered)

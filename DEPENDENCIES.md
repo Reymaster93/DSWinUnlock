@@ -5,8 +5,45 @@
 | .NET 10 e WPF | Runtime Microsoft. WPF è MIT. [Sorgente WPF](https://github.com/dotnet/wpf) |
 | System.ServiceProcess.ServiceController 10.0.15 | Pacchetto Microsoft MIT usato per ospitare e controllare il servizio. [Pacchetto](https://www.nuget.org/packages/System.ServiceProcess.ServiceController/10.0.15) |
 | System.Diagnostics.EventLog 10.0.15 | Dipendenza transitiva Microsoft MIT del pacchetto del servizio. [Pacchetto](https://www.nuget.org/packages/System.Diagnostics.EventLog/10.0.15) |
-| HidHide | CLI ufficiale Nefarius. Il sorgente della release v1.5.230.0 documenta i comandi usati dall'adattatore. [Release e codice](https://github.com/nefarius/HidHide/tree/v1.5.230.0) |
-| DS4Windows | Istanza dedicata a DSWinUnlock. La release, la provenienza del binario e la configurazione per la Sessione 0 devono essere qualificate prima di distribuirla. [Licenza GPL-3.0 del fork di riferimento](https://github.com/nefarius/DS4Windows-schmaldeo) |
-| Driver Xbox virtuale | La configurazione di riferimento usa ViGEmBus, ritirato a monte. Il backend per una nuova installazione resta da qualificare. [Fine del supporto](https://docs.nefarius.at/projects/ViGEm/End-of-Life/) |
 
-Il pacchetto di sviluppo include solo codice DSWinUnlock, componenti Microsoft e i relativi avvisi. Prima di distribuire dipendenze aggiuntive, verificare release esatta, hash, firma, licenza e obblighi di redistribuzione.
+Il pacchetto per il confronto con VMware conserva i runtime Microsoft `Microsoft.NETCore.App.Runtime.win-x64` e `Microsoft.WindowsDesktop.App.Runtime.win-x64` della versione 10.0.15. La radice dello ZIP contiene le licenze e gli avvisi copiati dai pacchetti NuGet Microsoft usati per quella build. Lo ZIP di laboratorio contiene il catalogo per scaricare il motore, i driver e i relativi prerequisiti sul PC di prova.
+
+## Dipendenze del controller
+
+Verifica statica del 26 novembre 2026 su asset scaricati dalle release dei rispettivi manutentori. Windows ha verificato la firma Authenticode dei due **installer** Nefarius, entrambi firmati da Nefarius Software Solutions e con marca temporale DigiCert. La firma degli installer non sostituisce la verifica dei cataloghi driver e il collaudo del caricamento su Windows 11. Per i due ZIP, la colonna firma si riferisce a `DS4Windows.exe` estratto.
+
+| Componente e versione | Firma osservata | Licenza del sorgente | Fonte |
+| --- | --- | --- | --- |
+| DS4Windows 3.9.9 x64, fork schmaldeo | Eseguibile senza firma | GPL-3.0 | [Release](https://github.com/schmaldeo/DS4Windows/releases/tag/v3.9.9) · [Sorgente e licenza](https://github.com/schmaldeo/DS4Windows/blob/722c561c3d7aa65dcf063e716c04ca69e4ca33bd/COPYING) |
+| DS4Windows 4.0.2.3 x64, fork hbashton | Eseguibile senza firma | GPL-3.0 | [Release](https://github.com/hbashton/DS4Windows/releases/tag/v4.0.2.3) · [Sorgente e licenza](https://github.com/hbashton/DS4Windows/blob/ba4bdcb79e4f009c8850d2b99c976b20ae1b34e9/COPYING) |
+| HidHide 1.5.230 x64, tag v1.5.230.0 | Installer valido | MIT | [Release](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0) · [Licenza](https://github.com/nefarius/HidHide/blob/722d997ce75db58f5aa36e40ca920f99022c020a/LICENSE) |
+| ViGEmBus Setup 1.22.0 | Installer valido | BSD-3-Clause | [Release](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0) · [Licenza](https://github.com/nefarius/ViGEmBus/blob/d986e1d93708ec9b11049542fa6027272cce716c/LICENSE) |
+
+Impronte SHA-256 degli asset integrali. L'impronta di DS4Windows 3.9.9 coincide con il [manifest Scoop](https://github.com/ScoopInstaller/Extras/blob/b72d65c7096f7f5fb0ff6fbe0267b64953d260d9/bucket/ds4windows.json). Quella di 4.0.2.3 coincide con il digest della [release API](https://api.github.com/repos/hbashton/DS4Windows/releases/tags/v4.0.2.3). Gli altri due valori sono calcolati sugli installer firmati e identificano i file esaminati.
+
+```text
+70c4fe79ef63c039e603e298f73dc41a971a9884348288c8a7eb9dc739c4cb9f  DS4Windows_3.9.9_x64.zip
+c78c1b2a6aa83e55e3ca16cc49a30c259b5c0e19dc20e616b3d775f1e69329bc  DS4Windows_4.0.2.3_x64.zip
+f4bbbcb82e6258641b887c74bc81c4c5f66e4aa811808dfc304347687b7605f6  HidHide_1.5.230_x64.exe
+89220a7865076b342892f98865f3499fb7c4cfd673159e89d352c360fd014c6a  ViGEmBus_1.22.0_x64_x86_arm64.exe
+```
+
+### Decisione
+
+- **Riferimento di laboratorio** — DS4Windows 3.9.9 x64, HidHide 1.5.230 x64 e ViGEmBus 1.22.0. Il sorgente 3.9.9 dichiara il supporto a DualSense e usa ViGEm. All'avvio cerca la configurazione e può mostrare una finestra se manca o è ambigua. Il pacchetto di prova dovrà quindi predisporre e verificare il profilo dedicato prima dell'avvio in Sessione 0. La release Ryochan7 3.3.3 ha restituito HTTP 404 dall'API e resta esclusa dalla selezione. [Rilevamento dei controller in 3.9.9](https://github.com/schmaldeo/DS4Windows/blob/722c561c3d7aa65dcf063e716c04ca69e4ca33bd/DS4Windows/DS4Library/DS4Devices.cs) · [Avvio in 3.9.9](https://github.com/schmaldeo/DS4Windows/blob/722c561c3d7aa65dcf063e716c04ca69e4ca33bd/DS4Windows/App.xaml.cs)
+- **Distribuzione in attesa** — Entrambi gli ZIP richiedono il Desktop Runtime .NET 8 in base ai file `runtimeconfig.json` ispezionati e documentano il redistribuibile Visual C++ 2015–2022. Il supporto Microsoft per .NET 8 è terminato il 10 novembre 2026. Il fork schmaldeo è archiviato e ViGEmBus è a fine vita. La release ViGEmBus 1.22.0 rimuove l'updater e segnala un problema con l'aggiornamento sul posto. La strada per la distribuzione richiede un motore con runtime supportato e un backend Xbox mantenibile. [Ciclo di supporto .NET](https://dotnet.microsoft.com/en-us/platform/support/policy/dotnet-core) · [Requisiti DS4Windows 3.9.9](https://github.com/schmaldeo/DS4Windows/blob/722c561c3d7aa65dcf063e716c04ca69e4ca33bd/README.md) · [Fine del supporto ViGEmBus](https://docs.nefarius.at/projects/ViGEm/End-of-Life/)
+- **Alternativa da rivalutare** — Il tag hbashton `VIIPERRC4.6.7` è marcato prerelease, usa VIIPER e il suo progetto sorgente dichiara ancora .NET 8. La firma Git del commit e il digest pubblicato del pacchetto non attestano la firma Windows dei binari. Il pacchetto VIIPER non è stato eseguito né verificato a livello binario in questa fase. [Prerelease](https://github.com/hbashton/DS4Windows/releases/tag/VIIPERRC4.6.7) · [Target del progetto](https://github.com/hbashton/DS4Windows/blob/VIIPERRC4.6.7/DS4Windows/DS4WinWPF.csproj)
+
+### Verifiche ancora aperte
+
+- Su Windows 11 x64 di prova, verificare i cataloghi dei driver, il caricamento con le normali protezioni Windows, lo startup in Sessione 0 prima del primo accesso e il ripristino dopo lo stop.
+- Provare DualShock 4 e DualSense via USB e Bluetooth. Per ciascuno verificare input singolo sul tastierino e ritorno del controller fisico dopo lo sblocco. Verificare anche che l'Xbox virtuale sia quello creato dall'istanza dedicata.
+- Ripetere con DS4Windows e regole HidHide preesistenti. L'installazione deve conservare profili, dispositivi, autorizzazioni e driver condivisi. Le note di HidHide 1.5.230 segnalano la necessità di disinstallare la versione precedente e riavviare durante l'aggiornamento. [Note di rilascio HidHide](https://github.com/nefarius/HidHide/releases/tag/v1.5.230.0)
+
+Il pacchetto di sviluppo include solo codice DSWinUnlock, componenti Microsoft e i relativi avvisi. Prima di includere i binari dei driver occorre verificare le licenze dei componenti aggiuntivi inclusi nei setup e conservare avvisi e licenze pertinenti. Per un binario DS4Windows redistribuito, documentare anche la modalità con cui fornire il sorgente corrispondente secondo la GPL. [GPL versione 3](https://www.gnu.org/licenses/gpl-3.0.html)
+
+### Prerequisiti Microsoft del setup da laboratorio
+
+Il catalogo di laboratorio include il Desktop Runtime .NET 8.0.34 x64 e Visual C++ Redistributable 14.50.35719.0 x64. Sul PC usato per la verifica, entrambe le firme Microsoft risultano valide. Il runtime .NET 8 resta circoscritto al collaudo del motore esistente. Il setup scarica i file dai link ufficiali e verifica le impronte nel catalogo locale prima di utilizzarli. Il pacchetto DSWinUnlock non ridistribuisce questi installer. [Metadati ufficiali .NET 8](https://dotnetcli.blob.core.windows.net/dotnet/release-metadata/8.0/releases.json) · [Redistribuibile Visual C++](https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist)
+
+Il numero del setup può differire dalla versione del driver. Per HidHide, l'INF x64 al tag 1.5.230.0 dichiara 1.4.181.0. Il setup ViGEmBus 1.22.0 conserva il driver della release 1.21.442. Il confronto esatto sul PC di prova resta parte del collaudo. [INF HidHide](https://github.com/nefarius/HidHide/blob/v1.5.230.0/drivers/x64/HidHide/HidHide.inf) · [Note ViGEmBus 1.22.0](https://github.com/nefarius/ViGEmBus/releases/tag/v1.22.0)

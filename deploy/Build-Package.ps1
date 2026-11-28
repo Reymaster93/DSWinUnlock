@@ -2,16 +2,21 @@
 [CmdletBinding()]
 param(
     [string]$Dotnet = 'dotnet',
-    [string]$OutputDirectory = (Join-Path (Split-Path $PSScriptRoot -Parent) 'artifacts\DSWinUnlock-dev-win-x64')
+    [string]$OutputDirectory,
+    [switch]$Lab
 )
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
+if (!$OutputDirectory) {
+    $name = if ($Lab) { 'DSWinUnlock-lab-win-x64' } else { 'DSWinUnlock-dev-win-x64' }
+    $OutputDirectory = Join-Path (Join-Path $repo 'artifacts') $name
+}
 if (Test-Path -LiteralPath $OutputDirectory) {
     throw 'Scegli una nuova cartella di destinazione.'
 }
 $output = (New-Item -ItemType Directory -Path $OutputDirectory).FullName
-$options = @('-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '-p:DebugType=None')
+$options = @('-c', 'Release', '-r', 'win-x64', '--self-contained', 'true', '-p:DebugType=None', '-p:UseSharedCompilation=false')
 
 Push-Location -LiteralPath $repo
 try {
@@ -26,6 +31,11 @@ finally {
 }
 
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DSWinUnlock-Setup.ps1') -Destination $output
+if ($Lab) {
+    foreach ($file in 'DSWinUnlock-Lab.psm1', 'Lab.Dependencies.psd1', 'LAB.md') {
+        Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $output
+    }
+}
 foreach ($file in 'README.md', 'LICENSE', 'DEPENDENCIES.md', 'PRD.md', 'ARCHITECTURE.md', 'BACKLOG.md') {
     Copy-Item -LiteralPath (Join-Path $repo $file) -Destination $output
 }

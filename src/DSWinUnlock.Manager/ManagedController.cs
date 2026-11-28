@@ -49,6 +49,14 @@ internal sealed class ManagedController : IManagedController
         var lease = VisibilityLease.Acquire(device, rules.Cloak, rules.Inverse, rules.Devices, rules.Apps.Contains(engine));
         try
         {
+            if (lease.RegisterEngine)
+            {
+                // This DS4Windows release registers itself at startup. Record our
+                // authorization before launch and leave device rules untouched here.
+                WriteLease(lease with { EnableCloak = false, HideDevice = false });
+                await hidHide.RunAsync(token, "--app-reg", engine);
+            }
+
             var before = ReadXboxSlots();
             using var process = Process.Start(new ProcessStartInfo(engine)
             {
@@ -74,14 +82,13 @@ internal sealed class ManagedController : IManagedController
 
             // Recheck global rules after starting the emulator, before touching the filter.
             rules = await hidHide.ReadRulesAsync(token);
-            if (VisibilityLease.Acquire(device, rules.Cloak, rules.Inverse,
-                rules.Devices, rules.Apps.Contains(engine)) != lease)
+            if (!rules.Apps.Contains(engine) || VisibilityLease.Acquire(device, rules.Cloak, rules.Inverse,
+                rules.Devices, engineRegistered: true) != (lease with { RegisterEngine = false }))
                 throw new InvalidOperationException("Le regole HidHide sono cambiate durante l’avvio.");
 
             WriteLease(lease);
             var commands = new List<string> { "--dev-hide", device };
-            if (lease.RegisterEngine)
-                commands.AddRange(["--app-reg", engine]);
+
             if (lease.EnableCloak)
                 commands.Add("--cloak-on");
             await hidHide.RunAsync(token, [.. commands]);
@@ -126,7 +133,7 @@ internal sealed class ManagedController : IManagedController
         var before = await hidHide.ReadRulesAsync(token);
         var restoreGlobal = before.Cloak && !before.Inverse && lease.CanRestoreGlobalCloak(before.Devices);
         var commands = new List<string>();
-        if (before.Devices.Contains(lease.Device))
+        if (lease.HideDevice && before.Devices.Contains(lease.Device))
             commands.AddRange(["--dev-unhide", lease.Device]);
         if (lease.RegisterEngine && before.Apps.Contains(engine))
             commands.AddRange(["--app-unreg", engine]);
@@ -136,7 +143,7 @@ internal sealed class ManagedController : IManagedController
             await hidHide.RunAsync(token, [.. commands]);
 
         var after = await hidHide.ReadRulesAsync(token);
-        if (after.Devices.Contains(lease.Device) || (lease.RegisterEngine && after.Apps.Contains(engine)) ||
+        if ((lease.HideDevice && after.Devices.Contains(lease.Device)) || (lease.RegisterEngine && after.Apps.Contains(engine)) ||
             (restoreGlobal && after.Cloak))
             throw new InvalidOperationException("Ripristino HidHide incompleto. Il servizio riproverà.");
 
@@ -147,11 +154,11 @@ internal sealed class ManagedController : IManagedController
     {
         var portableData = Path.GetDirectoryName(engine)!;
         if (!File.Exists(engine) || !File.Exists(Path.Combine(portableData, "Profiles.xml")) ||
+            !File.Exists(Path.Combine(portableData, "Auto Profiles.xml")) ||
             !File.Exists(Path.Combine(portableData, "Profiles", "DSWinUnlock-PIN.xml")) || !hidHide.Available)
             throw new InvalidOperationException("Integrazione DS4Windows e HidHide da preparare per DSWinUnlock.");
-        var accountProfile = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-            "DS4Windows", "Profiles.xml");
-        if (File.Exists(accountProfile))
+        var accountData = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "DS4Windows");
+        if (File.Exists(Path.Combine(accountData, "Auto Profiles.xml")) || File.Exists(Path.Combine(accountData, "Profiles.xml")))
             throw new InvalidOperationException("Esiste già un profilo DS4Windows nell’account del servizio.");
     }
 

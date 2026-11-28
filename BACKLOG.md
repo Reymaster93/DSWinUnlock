@@ -9,8 +9,10 @@
 
 ## Installazione autonoma
 
-- [ ] Selezionare e qualificare il rilascio DS4Windows, HidHide e il backend virtuale con provenienza, firma, impronte e licenze.
-- [ ] Preparare il profilo dedicato e installare automaticamente solo le dipendenze mancanti, riprendendo dopo un riavvio.
+- [x] Verificare staticamente provenienza, firme, impronte e licenze degli asset candidati e fissare le versioni di laboratorio. [Rapporto dipendenze](DEPENDENCIES.md)
+- [ ] Qualificare una combinazione distribuibile con runtime supportato e backend mantenibile. Verificare firme dei driver, caricamento e input prima dell'accesso in laboratorio.
+- [x] Preparare il setup di laboratorio, con profilo dedicato e ripresa rieseguibile dopo un riavvio.
+- [ ] Collaudare il setup di laboratorio e adattarlo alle dipendenze approvate per la distribuzione.
 - [ ] Completare aggiornamento e disinstallazione conservando i componenti condivisi.
 - [ ] Collaudare su una macchina pulita e su una con DS4Windows e HidHide già in uso.
 
