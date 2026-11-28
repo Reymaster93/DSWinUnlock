@@ -14,6 +14,20 @@ Servono **Windows 11 x64 24H2 o successivo** con il tastierino gamepad di Window
 4. Se il setup richiede un riavvio, riavvia Windows, riapri lo stesso eseguibile dalla cartella estratta e premi di nuovo **Installa**. Ripeti finché l’installazione è completata. L’app installata si trova in `C:\Program Files\DSWinUnlock\DSWinUnlock.exe`.
 5. Collega il controller e premi **Attiva**. Usa `Win+L` e attendi che il controller sia pronto prima di aprire il tastierino del PIN.
 
+<details>
+<summary>Scarica da PowerShell</summary>
+
+Esegui questi comandi nella cartella in cui vuoi salvare lo ZIP.
+
+```powershell
+$url = 'https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.0.0/DSWinUnlock-1.0.0-win-x64.zip'
+Invoke-WebRequest -Uri $url -UseBasicParsing -OutFile '.\DSWinUnlock-1.0.0-win-x64.zip'
+```
+
+Dopo il download, estrai lo ZIP, apri `DSWinUnlock.exe` e premi **Installa**.
+
+</details>
+
 ## Uso e compatibilità
 
 - **Attiva** avvia il servizio e abilita l’avvio automatico. Puoi chiudere la finestra dopo aver attivato il servizio.
