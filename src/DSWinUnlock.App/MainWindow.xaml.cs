@@ -9,8 +9,10 @@ namespace DSWinUnlock.App;
 
 public partial class MainWindow : Window
 {
+    private const string SetupFileName = "DSWinUnlock-Setup.ps1";
+    private const string UninstallModuleName = "DSWinUnlock-Uninstall.psm1";
     private readonly DispatcherTimer refreshTimer = new() { Interval = TimeSpan.FromSeconds(2) };
-    private readonly string setupScript = Path.Combine(AppContext.BaseDirectory, "DSWinUnlock-Setup.ps1");
+    private readonly string setupScript = Path.Combine(AppContext.BaseDirectory, SetupFileName);
     private bool reading;
     private bool changing;
 
@@ -38,10 +40,16 @@ public partial class MainWindow : Window
             if (changing)
                 return;
 
-            var canInstall = status.State == ServiceRunState.Missing && File.Exists(setupScript) &&
+            var hasService = status.State != ServiceRunState.Missing;
+            var hasInstallDirectory = Directory.Exists(WindowsServiceControl.InstallPath);
+            var hasCache = HasSetupCache();
+            var canInstall = !hasService && !hasInstallDirectory && File.Exists(setupScript) &&
                 File.Exists(Path.Combine(AppContext.BaseDirectory, "Lab.Dependencies.psd1"));
+            var canUninstall = (hasService || hasInstallDirectory || hasCache) && FindUninstallScript() is not null;
             ServiceStatus.Text = status.State switch
             {
+                ServiceRunState.Missing when hasInstallDirectory => "Servizio assente · sono presenti file di DSWinUnlock.",
+                ServiceRunState.Missing when hasCache => "Non installato · sono presenti file del setup.",
                 ServiceRunState.Missing when canInstall => "Non installato.",
                 ServiceRunState.Missing => "Non installato · completa l’installazione di DSWinUnlock.",
                 ServiceRunState.Running when status.Automatic => "Attivo · si avvia con Windows.",
@@ -55,8 +63,10 @@ public partial class MainWindow : Window
             ServiceDetail.Text = detail;
             ServiceDetail.Visibility = string.IsNullOrWhiteSpace(detail) ? Visibility.Collapsed : Visibility.Visible;
             InstallButton.Visibility = canInstall ? Visibility.Visible : Visibility.Collapsed;
-            EnableButton.Visibility = DisableButton.Visibility = canInstall ? Visibility.Collapsed : Visibility.Visible;
-            SetActions(status.CanEnable, status.CanDisable, canInstall);
+            UninstallButton.Visibility = canUninstall ? Visibility.Visible : Visibility.Collapsed;
+            EnableButton.Visibility = DisableButton.Visibility = !hasService && (canInstall || canUninstall)
+                ? Visibility.Collapsed : Visibility.Visible;
+            SetActions(status.CanEnable, status.CanDisable, canInstall, canUninstall);
         }
         catch (Exception error)
         {
@@ -96,6 +106,24 @@ public partial class MainWindow : Window
     private async void Enable(object sender, RoutedEventArgs e) => await ChangeAsync(true);
     private async void Disable(object sender, RoutedEventArgs e) => await ChangeAsync(false);
 
+    private static bool HasSetupCache()
+    {
+        var cache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), "DSWinUnlock-LabCache");
+        return File.Exists(Path.Combine(cache, "dependencies.json")) ||
+            File.Exists(Path.Combine(cache, "reboot-needed.txt")) ||
+            (Directory.Exists(cache) && Directory.EnumerateFiles(cache, "DS4Windows_*.zip").Any());
+    }
+
+    private string? FindUninstallScript()
+    {
+        var installedScript = Path.Combine(WindowsServiceControl.InstallPath, SetupFileName);
+        if (File.Exists(installedScript) && File.Exists(Path.Combine(WindowsServiceControl.InstallPath, UninstallModuleName)))
+            return installedScript;
+
+        return File.Exists(setupScript) && File.Exists(Path.Combine(AppContext.BaseDirectory, UninstallModuleName))
+            ? setupScript : null;
+    }
+
     private async void Install(object sender, RoutedEventArgs e)
     {
         if (changing || MessageBox.Show(this,
@@ -105,29 +133,73 @@ public partial class MainWindow : Window
             MessageBoxResult.No) != MessageBoxResult.Yes)
             return;
 
+        await RunSetupAsync(setupScript, uninstall: false);
+    }
+
+    private async void Uninstall(object sender, RoutedEventArgs e)
+    {
+        if (changing || FindUninstallScript() is not { } script || MessageBox.Show(this,
+            "Verranno rimossi DSWinUnlock, il profilo dedicato e le dipendenze registrate come installate da DSWinUnlock. " +
+            "Le dipendenze preesistenti o di origine incerta saranno conservate. Altri programmi potrebbero usare i componenti rimossi. " +
+            "Potrebbe servire un riavvio. Tieni disponibili tastiera e mouse per accedere a Windows. Continuare?",
+            "Disinstalla DSWinUnlock", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+            MessageBoxResult.No) != MessageBoxResult.Yes)
+            return;
+
+        await RunSetupAsync(script, uninstall: true);
+    }
+
+    private async Task RunSetupAsync(string script, bool uninstall)
+    {
         changing = true;
         SetActions(false, false);
-        ActionStatus.Text = "Installazione in corso…";
+        var operation = uninstall ? "Disinstallazione" : "Installazione";
+        ActionStatus.Text = $"{operation} in corso…";
+        var closeForRemoval = uninstall && Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)
+            .Equals(WindowsServiceControl.InstallPath, StringComparison.OrdinalIgnoreCase);
+        var shuttingDown = false;
         try
         {
             var powerShell = Path.Combine(Environment.SystemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe");
-            var start = new ProcessStartInfo(powerShell) { UseShellExecute = true, Verb = "runas" };
+            var start = new ProcessStartInfo(powerShell)
+            {
+                UseShellExecute = true,
+                Verb = "runas",
+                WorkingDirectory = Environment.SystemDirectory
+            };
             foreach (var argument in new[] { "-NoLogo", "-NoProfile", "-ExecutionPolicy", "RemoteSigned",
-                         "-File", setupScript, "-Mode", "LabInstall", "-ShowErrors" })
+                         "-File", script, "-Mode", uninstall ? "Uninstall" : "LabInstall", "-ShowErrors" })
                 start.ArgumentList.Add(argument);
+            if (closeForRemoval)
+            {
+                start.ArgumentList.Add("-ShowResult");
+                start.ArgumentList.Add("-WaitForProcessId");
+                start.ArgumentList.Add(Environment.ProcessId.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            }
 
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Impossibile aprire il setup.");
-            await process.WaitForExitAsync();
-            ActionStatus.Text = process.ExitCode switch
+            if (closeForRemoval)
             {
-                0 => "Installazione completata. Premi Attiva per avviare DSWinUnlock.",
-                3010 => "Riavvia Windows, poi riapri questo eseguibile e premi Installa.",
-                _ => "Installazione interrotta. Consulta le istruzioni di installazione nel README."
+                shuttingDown = true;
+                Application.Current.Shutdown();
+                return;
+            }
+
+            await process.WaitForExitAsync();
+            ActionStatus.Text = (uninstall, process.ExitCode) switch
+            {
+                (true, 0) => "Disinstallazione completata.",
+                (true, 2) => "Disinstallazione completata. Le dipendenze di origine incerta o cambiate sono state conservate.",
+                (true, 3010) => "Riavvia Windows, poi riapri DSWinUnlock e premi Disinstalla per completare.",
+                (true, _) => "Disinstallazione interrotta. Consulta il messaggio del setup.",
+                (false, 0) => "Installazione completata. Premi Attiva per avviare DSWinUnlock.",
+                (false, 3010) => "Riavvia Windows, poi riapri questo eseguibile e premi Installa.",
+                (false, _) => "Installazione interrotta. Consulta le istruzioni di installazione nel README."
             };
         }
         catch (Win32Exception error) when (error.NativeErrorCode == 1223)
         {
-            ActionStatus.Text = "Installazione annullata.";
+            ActionStatus.Text = $"{operation} annullata.";
         }
         catch (Exception error)
         {
@@ -135,8 +207,11 @@ public partial class MainWindow : Window
         }
         finally
         {
-            changing = false;
-            await RefreshAsync();
+            if (!shuttingDown)
+            {
+                changing = false;
+                await RefreshAsync();
+            }
         }
     }
 
@@ -172,10 +247,11 @@ public partial class MainWindow : Window
         }
     }
 
-    private void SetActions(bool enable, bool disable, bool install = false)
+    private void SetActions(bool enable, bool disable, bool install = false, bool uninstall = false)
     {
         InstallButton.IsEnabled = install;
         EnableButton.IsEnabled = enable;
         DisableButton.IsEnabled = disable;
+        UninstallButton.IsEnabled = uninstall;
     }
 }

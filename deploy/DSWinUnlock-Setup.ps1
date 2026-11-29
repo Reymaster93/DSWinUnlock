@@ -2,9 +2,12 @@
 #Requires -RunAsAdministrator
 [CmdletBinding()]
 param(
-    [ValidateSet('Status', 'Install', 'LabInstall')]
+    [ValidateSet('Status', 'Install', 'LabInstall', 'Uninstall')]
     [string]$Mode = 'Status',
-    [switch]$ShowErrors
+    [switch]$ShowErrors,
+    [switch]$ShowResult,
+    [ValidateRange(0, [int]::MaxValue)]
+    [int]$WaitForProcessId
 )
 
 $ErrorActionPreference = 'Stop'
@@ -24,15 +27,45 @@ try {
     try { $locked = $mutex.WaitOne(0) }
     catch [Threading.AbandonedMutexException] { $locked = $true }
     if (!$locked) { throw 'Un altro setup di DSWinUnlock e in corso.' }
+    if ($Mode -eq 'Uninstall') {
+        Import-Module (Join-Path $PSScriptRoot 'DSWinUnlock-Uninstall.psm1') -ErrorAction Stop
+        $serviceGate = [Threading.Mutex]::new($false, 'Global\DSWinUnlock.ServiceControl')
+        $serviceLocked = $false
+        try {
+            try { $serviceLocked = $serviceGate.WaitOne(0) }
+            catch [Threading.AbandonedMutexException] { $serviceLocked = $true }
+            if (!$serviceLocked) { throw 'Attendi la fine del cambio di stato del servizio e riprova.' }
+            $result = Remove-DSWinUnlockInstallation $programFiles $PSScriptRoot $WaitForProcessId
+        }
+        finally {
+            if ($serviceLocked) { $serviceGate.ReleaseMutex() }
+            $serviceGate.Dispose()
+        }
+        switch ($result) {
+            0 { Write-Host 'DSWinUnlock e stato disinstallato.' }
+            2 { Write-Host 'DSWinUnlock e stato disinstallato. Le dipendenze di origine incerta o cambiate sono state conservate.' }
+            3010 { Write-Host 'Riavvia Windows, riapri DSWinUnlock e premi di nuovo Disinstalla.' }
+        }
+        if ($ShowResult) {
+            $mutex.ReleaseMutex()
+            $locked = $false
+            $null = Read-Host 'Premi Invio per chiudere'
+        }
+        exit $result
+    }
+
     if (Get-Service -Name $name -ErrorAction SilentlyContinue) { throw 'Il servizio e gia registrato.' }
     if (Test-Path -LiteralPath $destination) { throw 'La cartella di installazione esiste gia.' }
 
-    $payload = @('DSWinUnlock.exe', 'Service')
+    $payload = @('DSWinUnlock.exe', 'Service', 'DSWinUnlock-Setup.ps1', 'DSWinUnlock-Uninstall.psm1')
     $payload += @(Get-ChildItem -LiteralPath $PSScriptRoot -File | Where-Object {
         $_.Name -in 'LICENSE', 'DEPENDENCIES.md' -or
         $_.Name -match '^(Microsoft\.(NETCore|WindowsDesktop)\.App\.Runtime\.win-x64|System\.(Diagnostics\.EventLog|ServiceProcess\.ServiceController))\.\d+\.\d+\.\d+\.(LICENSE(\.TXT)?|THIRD-PARTY-NOTICES\.TXT)$'
     } | Select-Object -ExpandProperty Name)
-    if (!$lab -and (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Engine') -PathType Container)) {
+    if ($lab) {
+        $payload += 'DSWinUnlock-Lab.psm1', 'Lab.Dependencies.psd1'
+    }
+    elseif (Test-Path -LiteralPath (Join-Path $PSScriptRoot 'Engine') -PathType Container) {
         $payload += 'Engine'
     }
 
@@ -70,6 +103,7 @@ try {
             Expand-LabEngine $prerequisites.Engine (Join-Path $stage 'Engine')
         }
 
+        [IO.File]::WriteAllText((Join-Path $stage 'installation-owner.txt'), $name)
         [IO.Directory]::Move($stage, $destination)
         $placed = $true
         $serviceExe = Join-Path $destination 'Service\DSWinUnlock.Service.exe'
@@ -83,12 +117,19 @@ try {
         }
         throw
     }
+    finally {
+        if ([IO.Directory]::Exists($stage)) { Remove-Item -LiteralPath $stage -Recurse -Force }
+    }
 
     Write-Output "DSWinUnlock installato in $destination. Il servizio e disattivato."
 }
 catch {
-    if ($ShowErrors) {
+    if ($ShowErrors -or $ShowResult) {
         Write-Host $_.Exception.Message -ForegroundColor Red
+        if ($locked) {
+            $mutex.ReleaseMutex()
+            $locked = $false
+        }
         $null = Read-Host 'Premi Invio per chiudere'
     }
     throw

@@ -14,7 +14,8 @@
 - [x] Preparare il setup di laboratorio, con profilo dedicato e ripresa rieseguibile dopo un riavvio.
 - [x] Aggiungere il comando Installa all’eseguibile del pacchetto Windows e documentare la combinazione della v1.0.0.
 - [ ] Collaudare il setup di laboratorio e adattarlo alle dipendenze approvate per la distribuzione.
-- [ ] Completare aggiornamento e disinstallazione conservando i componenti condivisi.
+- [x] Aggiungere la disinstallazione conservando i componenti preesistenti e quelli di origine incerta.
+- [ ] Completare il flusso di aggiornamento.
 - [ ] Collaudare su una macchina pulita e su una con DS4Windows e HidHide già in uso.
 
 ## Controller e accesso

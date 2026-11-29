@@ -11,12 +11,14 @@
                  TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
       <TextBlock x:Name="ServiceDetail" Margin="0,0,0,10" TextWrapping="Wrap" Visibility="Collapsed" />
       <WrapPanel>
-        <Button x:Name="InstallButton" Content="Installa" MinWidth="96" Padding="14,7" Margin="0,0,0,8"
+        <Button x:Name="InstallButton" Content="Installa" MinWidth="96" Padding="14,7" Margin="0,0,8,8"
                 Click="Install" Visibility="Collapsed" IsEnabled="False" />
         <Button x:Name="EnableButton" Content="Attiva" MinWidth="96" Padding="14,7" Margin="0,0,8,8"
                 Click="Enable" IsEnabled="False" />
-        <Button x:Name="DisableButton" Content="Disattiva" MinWidth="96" Padding="14,7" Margin="0,0,0,8"
+        <Button x:Name="DisableButton" Content="Disattiva" MinWidth="96" Padding="14,7" Margin="0,0,8,8"
                 Click="Disable" IsEnabled="False" />
+        <Button x:Name="UninstallButton" Content="Disinstalla" MinWidth="96" Padding="14,7" Margin="0,0,0,8"
+                Click="Uninstall" Visibility="Collapsed" IsEnabled="False" />
       </WrapPanel>
       <TextBlock x:Name="ActionStatus" Margin="0,7,0,0" TextWrapping="Wrap"
                  AutomationProperties.LiveSetting="Polite" />

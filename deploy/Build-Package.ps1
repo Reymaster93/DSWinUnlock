@@ -30,7 +30,9 @@ finally {
     Pop-Location
 }
 
-Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'DSWinUnlock-Setup.ps1') -Destination $output
+foreach ($file in 'DSWinUnlock-Setup.ps1', 'DSWinUnlock-Uninstall.psm1') {
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $output
+}
 if ($Lab) {
     foreach ($file in 'DSWinUnlock-Lab.psm1', 'Lab.Dependencies.psd1', 'LAB.md') {
         Copy-Item -LiteralPath (Join-Path $PSScriptRoot $file) -Destination $output

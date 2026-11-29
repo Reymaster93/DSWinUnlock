@@ -11,6 +11,9 @@
         Organization = 'Microsoft Corporation'
         MinimumVersion = '14.50.35719.0'
         Arguments = '/install /quiet /norestart'
+        UninstallArguments = '/uninstall /quiet /norestart'
+        RegistrationName = '^Microsoft Visual C\+\+ .* Redistributable \(x64\) - 14\.50\.35719$'
+        RegistrationVersion = '^14\.50\.35719(?:\.0)?$'
     }
     DesktopRuntime = @{
         Name = 'windowsdesktop-runtime-8.0.34-win-x64.exe'
@@ -19,6 +22,9 @@
         Organization = 'Microsoft Corporation'
         MinimumVersion = '8.0.34'
         Arguments = '/install /quiet /norestart'
+        UninstallArguments = '/uninstall /quiet /norestart'
+        RegistrationName = '^Microsoft Windows Desktop Runtime - 8\.0\.34 \(x64\)$'
+        RegistrationVersion = '^8\.0\.34(?:\.\d+)?$'
     }
     ViGEmBus = @{
         Name = 'ViGEmBus_1.22.0_x64_x86_arm64.exe'
@@ -27,6 +33,9 @@
         Organization = 'Nefarius Software Solutions e.U.'
         DriverVersion = '1.21.442.0'
         Arguments = '/exenoui /qn /norestart'
+        UninstallArguments = '/exenoui /noprereqs /x // /qn /norestart'
+        RegistrationName = '^(ViGEm Bus Driver|Nefarius Virtual Gamepad Emulation Bus Driver)$'
+        RegistrationVersion = '^(?:1\.22\.0|1\.21\.442)(?:\.0)?$'
     }
     HidHide = @{
         Name = 'HidHide_1.5.230_x64.exe'
@@ -34,6 +43,9 @@
         Sha256 = 'f4bbbcb82e6258641b887c74bc81c4c5f66e4aa811808dfc304347687b7605f6'
         Organization = 'Nefarius Software Solutions e.U.'
         DriverVersion = '1.4.181.0'
-        Arguments = '/exenoui /qn /norestart'
+        Arguments = '/exenoui /noprereqs /qn /norestart'
+        UninstallArguments = '/exenoui /noprereqs /x // /qn /norestart'
+        RegistrationName = '^HidHide(?: Drivers)?$'
+        RegistrationVersion = '^1\.5\.230(?:\.0)?$'
     }
 }

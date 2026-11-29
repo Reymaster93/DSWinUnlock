@@ -40,4 +40,8 @@ Per confrontare i risultati, conserva insieme all'esito l'impronta dello ZIP, la
 | Driver o runtime già compatibile | Il setup riutilizza il componente. Ripeti con DS4Windows e regole HidHide preesistenti, usando un'immagine della macchina di prova. |
 | Due controller supportati o un altro DS4Windows in esecuzione | DSWinUnlock segnala il conflitto. La configurazione preesistente continua a funzionare. |
 
-**Disattiva** arresta il servizio e ripristina le modifiche di DSWinUnlock alla visibilità del controller. Il ripristino completo della macchina di prova, compresi eventuali driver e runtime installati, richiede l'immagine preparata prima della prova.
+## Disinstallazione
+
+1. Nell’app installata premi **Disinstalla**. Se il setup richiede un riavvio, riapri l’app dopo il riavvio e premi di nuovo **Disinstalla**.
+2. Verifica che il servizio `DSWinUnlock` e le cartelle `DSWinUnlock` e `DSWinUnlock-LabCache` in Program Files siano stati rimossi. Controlla in `joy.cpl` che il controller fisico risponda e confronta driver, runtime e regole HidHide con quelli presenti prima dell’installazione.
+3. Ripeti la prova con alcune dipendenze già presenti. Verifica che rimangano installate. Per provare l’annullamento del setup a metà installazione, usa **Disinstalla** dall’eseguibile del pacchetto estratto.

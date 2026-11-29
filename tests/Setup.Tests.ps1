@@ -4,6 +4,8 @@ $repo = Split-Path -Parent $PSScriptRoot
 $module = Import-Module (Join-Path $repo 'deploy\DSWinUnlock-Lab.psm1') -Force -PassThru
 
 & $module {
+    param($Repo)
+
     function Assert-Test([bool]$Condition, [string]$Message) {
         if (!$Condition) { throw $Message }
     }
@@ -45,6 +47,178 @@ $module = Import-Module (Join-Path $repo 'deploy\DSWinUnlock-Lab.psm1') -Force -
     Assert-Test (Test-LabRebootRequired 3010 $false) 'Codice 3010 non rilevato.'
     Assert-Fails { Test-LabRebootRequired 1603 $true } 'Errore installer trattato come successo.'
     'PASS classificazione di successo, richiesta di riavvio ed errore'
-}
+
+    $temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+    $fixture = [IO.Path]::GetFullPath((Join-Path $temp ('DSWinUnlock-lab-tests-' + [Guid]::NewGuid().ToString('N'))))
+    Assert-Test ($fixture.StartsWith($temp, [StringComparison]::OrdinalIgnoreCase)) 'Percorso di test non valido.'
+    $null = New-Item -ItemType Directory -Path $fixture
+    try {
+        $assets = Import-PowerShellDataFile -LiteralPath (Join-Path $Repo 'deploy\Lab.Dependencies.psd1')
+        $script:labFixture = @{
+            Boot = [datetime]::new(2026, 1, 1)
+            Status = @{ VisualCpp = 'Ready'; DesktopRuntime = 'Missing'; ViGEmBus = 'Missing'; HidHide = 'Missing' }
+            Registrations = @{ VisualCpp = 'preexisting'; DesktopRuntime = ''; ViGEmBus = ''; HidHide = '' }
+            Names = @{}
+            Events = [Collections.Generic.List[string]]::new()
+            FailRemoval = $false
+        }
+        foreach ($name in $order) { $script:labFixture.Names[$assets[$name].Name] = $name }
+        function script:Get-CimInstance([string]$ClassName) {
+            if ($ClassName -eq 'Win32_OperatingSystem') {
+                return @{ BuildNumber = '26100'; ProductType = 1; LastBootUpTime = $script:labFixture.Boot }
+            }
+            if ($ClassName -eq 'Win32_Processor') { return @{ Architecture = 9 } }
+            throw "Richiesta CIM inattesa nel test: $ClassName"
+        }
+        function script:Get-ScheduledTask { }
+        function script:Test-Path([string]$LiteralPath, [string]$PathType) {
+            if ($LiteralPath -like '*\systemprofile\*') { return $false }
+            Microsoft.PowerShell.Management\Test-Path @PSBoundParameters
+        }
+        function script:Get-LabDependencyStatus([string]$Name) { $script:labFixture.Status[$Name] }
+        function script:Get-LabRegistration([hashtable]$Asset) {
+            $id = $script:labFixture.Registrations[$script:labFixture.Names[$Asset.Name]]
+            if ($id) { $id }
+        }
+        function script:Assert-LabAsset { }
+        function script:Get-LabAsset([hashtable]$Asset, [string]$Cache) { Join-Path $Cache $Asset.Name }
+        function script:Start-Process($FilePath, $ArgumentList, [switch]$PassThru, [switch]$Wait, $WindowStyle) {
+            $name = $script:labFixture.Names[[IO.Path]::GetFileName($FilePath)]
+            if ($ArgumentList -match '/uninstall|/x ') {
+                $script:labFixture.Events.Add("Remove $name")
+                if ($script:labFixture.FailRemoval) { return @{ ExitCode = 1603 } }
+                $script:labFixture.Status[$name] = 'Missing'
+                $script:labFixture.Registrations[$name] = ''
+            }
+            else {
+                $script:labFixture.Events.Add("Install $name")
+                $script:labFixture.Status[$name] = 'Ready'
+                $script:labFixture.Registrations[$name] = "installed-$name"
+            }
+            @{ ExitCode = 0 }
+        }
+
+        $cache = Join-Path $fixture 'DSWinUnlock-LabCache'
+        $receiptPath = Join-Path $cache 'dependencies.json'
+        $step = Initialize-LabPrerequisites $fixture
+        $receipt = Read-LabReceipt $receiptPath
+        Assert-Test ($step.Reboot -and ($script:labFixture.Events -join ',') -eq 'Install DesktopRuntime,Install ViGEmBus' -and
+            $receipt.Packages.Count -eq 2 -and !$receipt.Packages.ContainsKey('VisualCpp')) 'Registro delle dipendenze installate incompleto.'
+
+        $script:labFixture.Boot = $script:labFixture.Boot.AddDays(1)
+        Assert-Test ((Initialize-LabPrerequisites $fixture).Reboot) 'Il riavvio dopo il secondo driver e stato perso.'
+        Assert-Test ((Undo-LabPrerequisites $fixture).Reboot) 'Avvio di una rimozione prima del riavvio richiesto.'
+        Assert-Fails { Initialize-LabPrerequisites $fixture } 'Reinstallazione consentita durante una rimozione.'
+        'PASS registro delle sole dipendenze aggiunte e ripresa del setup dopo il riavvio'
+
+        $script:labFixture.Boot = $script:labFixture.Boot.AddDays(1)
+        $script:labFixture.FailRemoval = $true
+        Assert-Fails { Undo-LabPrerequisites $fixture } 'Errore del disinstallatore trattato come successo.'
+        Assert-Test ((Read-LabReceipt $receiptPath).Packages.HidHide.State -eq 'Installed') 'Registro perso dopo un errore.'
+        $script:labFixture.FailRemoval = $false
+        $script:labFixture.Registrations.ViGEmBus = 'changed-ViGEmBus'
+        $script:labFixture.Events.Clear()
+        Assert-Test ((Undo-LabPrerequisites $fixture).Reboot) 'Riavvio dopo la rimozione del driver non rilevato.'
+        Assert-Test ((Undo-LabPrerequisites $fixture).Reboot) 'Rimozione proseguita prima del riavvio.'
+        $script:labFixture.Boot = $script:labFixture.Boot.AddDays(1)
+        $step = Undo-LabPrerequisites $fixture
+        Assert-Test (!$step.Reboot -and $step.Preserved -and !(Test-Path -LiteralPath $cache) -and
+            ($script:labFixture.Events -join ',') -eq 'Remove HidHide,Remove DesktopRuntime') 'Rimozione o conservazione delle dipendenze errata.'
+        'PASS rimozione in ordine inverso, ripresa dopo errore e conservazione dei componenti preesistenti o cambiati'
+
+        $null = New-Item -ItemType Directory -Path $cache
+        $legacyFile = Join-Path $cache $assets.Engine.Name
+        $unknownFile = Join-Path $cache 'backup.txt'
+        [IO.File]::WriteAllText($legacyFile, 'fixture')
+        [IO.File]::WriteAllText($unknownFile, 'fixture')
+        $script:labFixture.Events.Clear()
+        $step = Undo-LabPrerequisites $fixture
+        Assert-Test (!$step.Reboot -and $step.Preserved -and !$script:labFixture.Events.Count -and
+            !(Test-Path -LiteralPath $legacyFile) -and (Test-Path -LiteralPath $unknownFile)) 'Pulizia della cache legacy errata.'
+        'PASS cache legacy rimossa senza toccare i componenti condivisi o i file estranei'
+    }
+    finally { Remove-Item -LiteralPath $fixture -Recurse -Force }
+} $repo
 
 Remove-Module $module
+
+$uninstall = Import-Module (Join-Path $repo 'deploy\DSWinUnlock-Uninstall.psm1') -Force -PassThru
+$temp = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd('\') + '\'
+$fixture = [IO.Path]::GetFullPath((Join-Path $temp ('DSWinUnlock-tests-' + [Guid]::NewGuid().ToString('N'))))
+if (!$fixture.StartsWith($temp, [StringComparison]::OrdinalIgnoreCase)) { throw 'Percorso di test non valido.' }
+$null = New-Item -ItemType Directory -Path $fixture
+try {
+    & $uninstall {
+        param($Root)
+
+        function Assert-Test([bool]$Condition, [string]$Message) {
+            if (!$Condition) { throw $Message }
+        }
+        $destination = Join-Path $Root 'DSWinUnlock'
+        $service = Join-Path $destination 'Service\DSWinUnlock.Service.exe'
+        $journal = Join-Path $destination 'Service\visibility.json'
+        $null = New-Item -Path (Split-Path -Parent $service) -ItemType Directory
+        $null = New-Item -Path (Join-Path $destination 'Engine') -ItemType Directory
+        foreach ($path in $service, $journal, (Join-Path $destination 'DSWinUnlock.exe'),
+            (Join-Path $destination 'Engine\DS4Windows.exe')) {
+            [IO.File]::WriteAllText($path, 'fixture')
+        }
+        $script:fixtureState = @{
+            Service = @{ PathName = '"' + $service + '" --service'; State = 'Running'; StartMode = 'Auto' }
+            Events = [Collections.Generic.List[string]]::new()
+            RestoreFails = $true
+            DeletePending = $true
+            Journal = $journal
+        }
+        function script:Wait-ForInstalledApp { }
+        function script:Get-DSWinUnlockService { $script:fixtureState.Service }
+        function script:Stop-DSWinUnlockService {
+            $script:fixtureState.Events.Add('Stop')
+            $script:fixtureState.Service.State = 'Stopped'
+            $script:fixtureState.Service.StartMode = 'Disabled'
+        }
+        function script:Restore-DSWinUnlockVisibility {
+            $script:fixtureState.Events.Add('Restore')
+            if ($script:fixtureState.RestoreFails) { throw 'Recupero simulato non riuscito.' }
+            [IO.File]::Delete($script:fixtureState.Journal)
+        }
+        function script:Remove-DSWinUnlockService {
+            $script:fixtureState.Events.Add('Delete')
+            if ($script:fixtureState.DeletePending) { return $false }
+            $script:fixtureState.Service = $null
+            $true
+        }
+
+        $expectedCommand = $script:fixtureState.Service.PathName
+        $script:fixtureState.Service.PathName = 'other.exe'
+        $failed = $false
+        try { Remove-DSWinUnlockInstallation $Root $Root 0 | Out-Null } catch { $failed = $true }
+        Assert-Test ($failed -and !$script:fixtureState.Events.Count -and (Test-Path -LiteralPath $journal)) `
+            'Servizio con nome uguale e percorso diverso accettato.'
+        'PASS un servizio omonimo con percorso diverso viene conservato'
+
+        $script:fixtureState.Service.PathName = $expectedCommand
+        $failed = $false
+        try { Remove-DSWinUnlockInstallation $Root $Root 0 | Out-Null } catch { $failed = $true }
+        Assert-Test ($failed -and ($script:fixtureState.Events -join ',') -eq 'Stop,Restore' -and
+            (Test-Path -LiteralPath $journal)) 'Registro rimosso dopo ripristino fallito.'
+        'PASS ripristino fallito conserva servizio e registro'
+
+        $script:fixtureState.Events.Clear()
+        $script:fixtureState.RestoreFails = $false
+        $result = Remove-DSWinUnlockInstallation $Root $Root 0
+        Assert-Test ($result -eq 3010 -and ($script:fixtureState.Events -join ',') -eq 'Restore,Delete' -and
+            (Test-Path -LiteralPath $destination)) 'Rimozione in sospeso non ripetibile dopo il riavvio.'
+        'PASS dopo arresto e ripristino i file restano disponibili per completare la rimozione'
+
+        $script:fixtureState.DeletePending = $false
+        $result = Remove-DSWinUnlockInstallation $Root $Root 0
+        Assert-Test ($result -eq 2 -and !(Test-Path -LiteralPath $destination)) 'Disinstallazione legacy incompleta.'
+        Assert-Test ((Remove-DSWinUnlockInstallation $Root $Root 0) -eq 0) 'Disinstallazione non idempotente.'
+        'PASS rimozione legacy segnala le dipendenze incerte e puo essere ripetuta'
+    } $fixture
+}
+finally {
+    Remove-Module $uninstall
+    Remove-Item -LiteralPath $fixture -Recurse -Force
+}

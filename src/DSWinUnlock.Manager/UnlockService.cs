@@ -8,7 +8,7 @@ internal sealed class UnlockService : ServiceBase
 {
     private readonly string stateFile = Path.Combine(AppContext.BaseDirectory, "status.txt");
     private readonly ManagerLog log = new(Path.Combine(AppContext.BaseDirectory, "service.log"));
-    private readonly ManagedController controller = new();
+    private readonly ManagedController controller = new(AppContext.BaseDirectory);
     private CancellationTokenSource? cancellation;
     private Task? loop;
     private string? lastStatus;
@@ -92,8 +92,7 @@ internal sealed class UnlockService : ServiceBase
             }
         }
 
-        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(16));
-        controller.RestoreNativeAsync(deadline.Token).GetAwaiter().GetResult();
+        controller.RestoreNative();
     }
 
     private void Report(string status)

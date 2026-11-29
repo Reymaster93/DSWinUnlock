@@ -4,11 +4,11 @@ DSWinUnlock ti permette di usare un controller PlayStation sul tastierino del PI
 
 ## Scarica e installa
 
-**[Scarica DSWinUnlock v1.0.0 per Windows 11 x64](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.0.0/DSWinUnlock-1.0.0-win-x64.zip)** · [Note di rilascio](https://github.com/Reymaster93/DSWinUnlock/releases/tag/v1.0.0) · [Impronta SHA-256](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.0.0/DSWinUnlock-1.0.0-win-x64.zip.sha256)
+**[Scarica DSWinUnlock v1.1.0 per Windows 11 x64](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.1.0/DSWinUnlock-1.1.0-win-x64.zip)** · [Note di rilascio](https://github.com/Reymaster93/DSWinUnlock/releases/tag/v1.1.0) · [Impronta SHA-256](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.1.0/DSWinUnlock-1.1.0-win-x64.zip.sha256)
 
 Servono **Windows 11 x64 24H2 o successivo** con il tastierino gamepad di Windows Hello PIN già disponibile, un account amministratore, Internet durante il setup e un solo DualShock 4 originale o DualSense standard. Tieni disponibili tastiera e mouse o un altro metodo di accesso mentre provi il controller.
 
-1. Scarica lo ZIP dagli asset della release. Per verificarlo, confronta il valore nel file `.sha256` con `Get-FileHash -Algorithm SHA256 .\DSWinUnlock-1.0.0-win-x64.zip`.
+1. Scarica lo ZIP dagli asset della release. Per verificarlo, confronta il valore nel file `.sha256` con `Get-FileHash -Algorithm SHA256 .\DSWinUnlock-1.1.0-win-x64.zip`.
 2. Nelle **Proprietà** dello ZIP, seleziona **Sblocca** se Windows mostra l’opzione, poi usa **Estrai tutto**. Il pacchetto include l’eseguibile e i file necessari al setup. L’eseguibile DSWinUnlock è privo di firma Authenticode.
 3. Apri **`DSWinUnlock.exe`** nella cartella estratta, premi **Installa** e conferma la richiesta di Windows. Il setup scarica le dipendenze mancanti dai rispettivi manutentori, verifica i file e registra il servizio con l’avvio disabilitato.
 4. Se il setup richiede un riavvio, riavvia Windows, riapri lo stesso eseguibile dalla cartella estratta e premi di nuovo **Installa**. Ripeti finché l’installazione è completata. L’app installata si trova in `C:\Program Files\DSWinUnlock\DSWinUnlock.exe`.
@@ -20,13 +20,21 @@ Servono **Windows 11 x64 24H2 o successivo** con il tastierino gamepad di Window
 Esegui questi comandi nella cartella in cui vuoi salvare lo ZIP.
 
 ```powershell
-$url = 'https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.0.0/DSWinUnlock-1.0.0-win-x64.zip'
-Invoke-WebRequest -Uri $url -UseBasicParsing -OutFile '.\DSWinUnlock-1.0.0-win-x64.zip'
+$url = 'https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.1.0/DSWinUnlock-1.1.0-win-x64.zip'
+Invoke-WebRequest -Uri $url -UseBasicParsing -OutFile '.\DSWinUnlock-1.1.0-win-x64.zip'
 ```
 
 Dopo il download, estrai lo ZIP, apri `DSWinUnlock.exe` e premi **Installa**.
 
 </details>
+
+## Disinstalla
+
+Apri **DSWinUnlock.exe**, premi **Disinstalla** e conferma la richiesta di Windows. Il setup arresta il servizio, ripristina le regole HidHide modificate da DSWinUnlock e rimuove il servizio, il profilo dedicato e i file del setup. Se viene richiesto un riavvio, riapri l’app dopo il riavvio e premi di nuovo **Disinstalla**.
+
+Il setup rimuove i driver e i runtime solo quando ha registrato di averli installati e può ancora identificare gli stessi componenti. Le dipendenze preesistenti, sostituite o di origine incerta vengono conservate.
+
+Per annullare un’installazione interrotta, premi **Disinstalla** dall’eseguibile nella cartella estratta. Per aggiornare dalla **v1.0.0**, chiudi la vecchia app, apri l’eseguibile della **v1.1.0** dalla cartella estratta e premi **Disinstalla**, poi **Installa**. I driver e i runtime della v1.0.0 vengono conservati perché quella versione non ne registrava la provenienza. La v1.1.0 riutilizza quelli compatibili.
 
 ## Uso e compatibilità
 
@@ -49,7 +57,7 @@ flowchart TD
 
 La combinazione di questa release usa **DS4Windows 3.9.9, HidHide 1.5.230 e ViGEmBus 1.22.0**. Il motore richiede .NET Desktop Runtime 8.0.34 e Visual C++ Redistributable x64. **.NET 8 e ViGEmBus sono fuori supporto.** Il pacchetto include il runtime .NET 10 dell’app e del servizio. Le dipendenze del controller arrivano dai download originali. [Versioni, fonti e licenze](DEPENDENCIES.md)
 
-I test automatici coprono commutazione, ripristino delle regole HidHide e decisioni del setup. Per verificare una combinazione specifica di PC, controller e collegamento USB o Bluetooth, usa il [protocollo su PC fisico](https://github.com/Reymaster93/DSWinUnlock/blob/v1.0.0/deploy/LAB.md), incluso nello ZIP come `LAB.md`.
+I test automatici coprono la commutazione, il ripristino delle regole HidHide e i flussi simulati di installazione e disinstallazione. Il protocollo per verificare una combinazione specifica di PC, controller e collegamento USB o Bluetooth è incluso nello ZIP come `LAB.md`. [Protocollo su PC fisico](https://github.com/Reymaster93/DSWinUnlock/blob/v1.1.0/deploy/LAB.md)
 
 <details>
 <summary>Installazione da PowerShell o diagnosi del setup</summary>

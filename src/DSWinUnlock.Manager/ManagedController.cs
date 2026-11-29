@@ -7,7 +7,7 @@ using DSWinUnlock.Windows;
 
 namespace DSWinUnlock.Manager;
 
-internal sealed class ManagedController : IManagedController
+internal sealed class ManagedController(string stateDirectory) : IManagedController
 {
     private static readonly StringComparer Paths = StringComparer.OrdinalIgnoreCase;
     private static readonly Regex SonyPad = new(
@@ -15,7 +15,7 @@ internal sealed class ManagedController : IManagedController
         RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
     private readonly string engine = Path.Combine(WindowsServiceControl.InstallPath, "Engine", "DS4Windows.exe");
-    private readonly string journal = Path.Combine(AppContext.BaseDirectory, "visibility.json");
+    private readonly string journal = Path.Combine(stateDirectory, "visibility.json");
     private readonly HidHide hidHide = new();
     private VisibilityLease? activeLease;
     private int xboxSlots;
@@ -115,18 +115,25 @@ internal sealed class ManagedController : IManagedController
             {
                 if (!IsOwned(process))
                     continue;
-                if (!process.HasExited)
-                    process.Kill();
+                try
+                {
+                    if (!process.HasExited)
+                        process.Kill();
+                }
+                catch (InvalidOperationException) when (process.HasExited) { }
                 await process.WaitForExitAsync(token);
             }
         }
 
         activeLease = null;
         xboxSlots = 0;
-        if (!File.Exists(journal))
-            return;
 
-        var lease = JsonSerializer.Deserialize<VisibilityLease>(await File.ReadAllTextAsync(journal, token));
+        string journalContents;
+        try { journalContents = await File.ReadAllTextAsync(journal, token); }
+        catch (FileNotFoundException) { return; }
+        catch (DirectoryNotFoundException) { return; }
+
+        var lease = JsonSerializer.Deserialize<VisibilityLease>(journalContents);
         if (lease is null || !SonyPad.IsMatch(lease.Device))
             throw new InvalidOperationException("Registro di ripristino di DSWinUnlock non valido.");
 
@@ -148,6 +155,12 @@ internal sealed class ManagedController : IManagedController
             throw new InvalidOperationException("Ripristino HidHide incompleto. Il servizio riproverà.");
 
         File.Delete(journal);
+    }
+
+    public void RestoreNative()
+    {
+        using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(16));
+        RestoreNativeAsync(deadline.Token).GetAwaiter().GetResult();
     }
 
     public void CheckEngine()

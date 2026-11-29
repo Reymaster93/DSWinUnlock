@@ -1,5 +1,6 @@
 #Requires -Version 5.1
 Set-StrictMode -Version Latest
+$script:labDependencyOrder = 'VisualCpp', 'DesktopRuntime', 'ViGEmBus', 'HidHide'
 
 function Get-LabProfileFiles {
     $profileName = 'DSWinUnlock-PIN'
@@ -154,6 +155,117 @@ function Test-LabRebootRequired([int]$ExitCode, [bool]$IsDriver) {
     $IsDriver -or ($ExitCode -in 3010, 1641)
 }
 
+function Get-LabCachePath([string]$ProgramFiles) {
+    $path = Join-Path ([IO.Path]::GetFullPath($ProgramFiles)) 'DSWinUnlock-LabCache'
+    $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
+    if ($item -and (!$item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint))) {
+        throw 'La cartella del setup non puo essere un collegamento o un file.'
+    }
+    $path
+}
+
+function Get-LabBoot([datetime]$BootTime) {
+    $BootTime.ToUniversalTime().Ticks.ToString([Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Get-LabRegistration([hashtable]$Asset) {
+    $uninstallKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall'
+    foreach ($view in 'Registry64', 'Registry32') {
+        $machine = [Microsoft.Win32.RegistryKey]::OpenBaseKey('LocalMachine', $view)
+        try {
+            $uninstall = $machine.OpenSubKey($uninstallKey)
+            if (!$uninstall) { continue }
+            try {
+                foreach ($id in $uninstall.GetSubKeyNames()) {
+                    $product = $uninstall.OpenSubKey($id)
+                    if (!$product) { continue }
+                    try {
+                        $name = [string]$product.GetValue('DisplayName')
+                        $version = [string]$product.GetValue('DisplayVersion')
+                        if ($name -notmatch $Asset.RegistrationName -or $version -notmatch $Asset.RegistrationVersion -or
+                            $product.GetValue('Publisher') -ne $Asset.Organization) { continue }
+
+                        $bundle = [string]$product.GetValue('BundleCachePath')
+                        if ($Asset.ContainsKey('DriverVersion')) {
+                            if ($product.GetValue('WindowsInstaller') -ne 1) { continue }
+                        }
+                        elseif ([IO.Path]::GetFileName($bundle) -ne $Asset.Name) { continue }
+
+                        $date = [string]$product.GetValue('InstallDate')
+                        "$view|$id|$name|$version|$date|$bundle"
+                    }
+                    finally { $product.Dispose() }
+                }
+            }
+            finally { $uninstall.Dispose() }
+        }
+        finally { $machine.Dispose() }
+    }
+}
+
+function Read-LabReceipt([string]$Path) {
+    $file = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+    if (!$file) { return }
+    if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+        throw 'Registro del setup non valido.'
+    }
+    $data = Get-Content -Raw -LiteralPath $Path | ConvertFrom-Json
+    if ($data.Version -ne 1) { throw 'Versione del registro del setup non riconosciuta.' }
+    $packages = @{}
+    foreach ($entry in $data.Packages.PSObject.Properties) {
+        if ($entry.Name -notin $script:labDependencyOrder -or $entry.Value.State -notin 'Pending', 'Installed', 'Removed') {
+            throw 'Dipendenza inattesa nel registro del setup.'
+        }
+        $packages[$entry.Name] = $entry.Value
+    }
+    @{ Version = 1; Preserved = [bool]$data.Preserved; Uninstalling = [bool]$data.Uninstalling
+       RebootBoot = [string]$data.RebootBoot; Packages = $packages }
+}
+
+function Save-LabReceipt([string]$Path, [hashtable]$Receipt) {
+    $temporary = Join-Path ([IO.Path]::GetDirectoryName($Path)) ('receipt-' + [Guid]::NewGuid().ToString('N') + '.tmp')
+    try {
+        [IO.File]::WriteAllText($temporary, (ConvertTo-Json $Receipt -Depth 4), [Text.UTF8Encoding]::new($false))
+        if ([IO.File]::Exists($Path)) { [IO.File]::Replace($temporary, $Path, [NullString]::Value) }
+        else { [IO.File]::Move($temporary, $Path) }
+    }
+    finally { [IO.File]::Delete($temporary) }
+}
+
+function Get-LabRemovalDecision($Entry, [string[]]$Registrations, [string]$Status, [hashtable]$Asset) {
+    if (!$Registrations.Count -and $Status -eq 'Missing') { return 'Absent' }
+    if ($Entry.State -eq 'Installed' -and $Entry.Sha256 -eq $Asset.Sha256 -and
+        $Registrations.Count -eq 1 -and $Registrations[0] -eq $Entry.Identity -and $Status -ne 'Conflict') {
+        return 'Remove'
+    }
+    'Preserve'
+}
+
+function Remove-LabCache([string]$Cache, [hashtable]$Assets) {
+    $assetNames = @($Assets.Values | ForEach-Object { $_.Name })
+    $ownedFiles = $assetNames + @('dependencies.json', 'reboot-needed.txt')
+    foreach ($item in Get-ChildItem -LiteralPath $Cache -Force) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { continue }
+        if (!$item.PSIsContainer -and ($item.Name -in $ownedFiles -or $item.Name -match '^receipt-[0-9a-f]{32}\.tmp$')) {
+            [IO.File]::Delete($item.FullName)
+        }
+        elseif ($item.PSIsContainer -and $item.Name -match '^download-[0-9a-f]{32}$') {
+            foreach ($download in Get-ChildItem -LiteralPath $item.FullName -Force) {
+                if (!$download.PSIsContainer -and $download.Name -in $assetNames -and
+                    !($download.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
+                    [IO.File]::Delete($download.FullName)
+                }
+            }
+            if (!(Get-ChildItem -LiteralPath $item.FullName -Force | Select-Object -First 1)) {
+                [IO.Directory]::Delete($item.FullName)
+            }
+        }
+    }
+    if (Get-ChildItem -LiteralPath $Cache -Force | Select-Object -First 1) { return $false }
+    [IO.Directory]::Delete($Cache)
+    $true
+}
+
 function Initialize-LabPrerequisites([string]$ProgramFiles) {
     $windows = Get-CimInstance -ClassName Win32_OperatingSystem
     $cpu = Get-CimInstance -ClassName Win32_Processor | Select-Object -First 1
@@ -168,43 +280,126 @@ function Initialize-LabPrerequisites([string]$ProgramFiles) {
     }
 
     $assets = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'Lab.Dependencies.psd1')
-    $cache = Join-Path $ProgramFiles 'DSWinUnlock-LabCache'
-    $boot = $windows.LastBootUpTime.ToUniversalTime().Ticks.ToString([Globalization.CultureInfo]::InvariantCulture)
+    $cache = Get-LabCachePath $ProgramFiles
+    $boot = Get-LabBoot $windows.LastBootUpTime
+    $receiptPath = Join-Path $cache 'dependencies.json'
+    $receipt = Read-LabReceipt $receiptPath
+    if ($receipt -and $receipt.Uninstalling) { throw 'Completa la disinstallazione prima di reinstallare.' }
+    if ($receipt -and $receipt.RebootBoot -eq $boot) { return @{ Reboot = $true; Engine = $null } }
+
+    # Resume setups started before dependency receipts were introduced.
     $marker = Join-Path $cache 'reboot-needed.txt'
-    if (Test-Path -LiteralPath $cache) {
-        if ((Get-Item -LiteralPath $cache).Attributes -band [IO.FileAttributes]::ReparsePoint) {
-            throw 'La cartella di verifica non puo essere un collegamento.'
+    if (Test-Path -LiteralPath $marker -PathType Leaf) {
+        if ((Get-Item -LiteralPath $marker -Force).Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw 'Registro di riavvio non valido.'
         }
-        if (Test-Path -LiteralPath $marker -PathType Leaf) {
-            if ((Get-Content -Raw -LiteralPath $marker).Trim() -eq $boot) {
-                return @{ Reboot = $true; Engine = $null }
-            }
-            Remove-Item -LiteralPath $marker
-        }
+        if ((Get-Content -Raw -LiteralPath $marker).Trim() -eq $boot) { return @{ Reboot = $true; Engine = $null } }
+        Remove-Item -LiteralPath $marker
     }
 
-    $order = @('VisualCpp','DesktopRuntime','ViGEmBus','HidHide')
     $status = @{}
-    foreach ($name in $order) { $status[$name] = Get-LabDependencyStatus $name $assets[$name] $ProgramFiles }
-    $plan = @(Get-LabSetupPlan $order $status)
-    if (!(Test-Path -LiteralPath $cache)) { $null = New-Item -Path $cache -ItemType Directory }
+    foreach ($name in $script:labDependencyOrder) {
+        $status[$name] = Get-LabDependencyStatus $name $assets[$name] $ProgramFiles
+    }
+    $plan = @(Get-LabSetupPlan $script:labDependencyOrder $status)
+    if (!$receipt) {
+        $existingCache = Test-Path -LiteralPath $cache -PathType Container
+        if (!$existingCache) { $null = New-Item -Path $cache -ItemType Directory }
+        $receipt = @{ Version = 1; Preserved = $existingCache; Uninstalling = $false; RebootBoot = ''; Packages = @{} }
+    }
+    $receipt.RebootBoot = ''
+    Save-LabReceipt $receiptPath $receipt
     $engine = Get-LabAsset $assets.Engine $cache
     $installers = @{}
     foreach ($name in $plan) { $installers[$name] = Get-LabAsset $assets[$name] $cache }
 
     foreach ($name in $plan) {
-        Write-Host "Preparazione di $name..."
-        Assert-LabAsset $assets[$name] $installers[$name]
-        $process = Start-Process -FilePath $installers[$name] -ArgumentList $assets[$name].Arguments -PassThru -Wait -WindowStyle Hidden
-        if (Test-LabRebootRequired $process.ExitCode ($name -in 'ViGEmBus', 'HidHide')) {
-            Set-Content -LiteralPath $marker -Value $boot -Encoding Ascii
-            return @{ Reboot = $true; Engine = $null }
+        $asset = $assets[$name]
+        if (@(Get-LabRegistration $asset).Count -or
+            (Get-LabDependencyStatus $name $asset $ProgramFiles) -ne 'Missing') {
+            throw "$name risulta gia registrato. Completa o ripristina la sua installazione prima di riprovare."
         }
-        if ((Get-LabDependencyStatus $name $assets[$name] $ProgramFiles) -ne 'Ready') {
+
+        Write-Host "Preparazione di $name..."
+        Assert-LabAsset $asset $installers[$name]
+        $receipt.Packages[$name] = @{ State = 'Pending'; Identity = ''; Sha256 = $asset.Sha256 }
+        Save-LabReceipt $receiptPath $receipt
+        $process = Start-Process -FilePath $installers[$name] -ArgumentList $asset.Arguments -PassThru -Wait -WindowStyle Hidden
+        $reboot = Test-LabRebootRequired $process.ExitCode $asset.ContainsKey('DriverVersion')
+        $registrations = @(Get-LabRegistration $asset)
+        if ($registrations.Count -eq 1) {
+            $receipt.Packages[$name] = @{ State = 'Installed'; Identity = $registrations[0]; Sha256 = $asset.Sha256 }
+        }
+        if ($reboot) { $receipt.RebootBoot = $boot }
+        Save-LabReceipt $receiptPath $receipt
+        if ($reboot) { return @{ Reboot = $true; Engine = $null } }
+        if ((Get-LabDependencyStatus $name $asset $ProgramFiles) -ne 'Ready') {
             throw "$name non risulta pronto dopo il setup. Controlla i log del relativo installer."
         }
     }
     @{ Reboot = $false; Engine = $engine }
+}
+
+function Undo-LabPrerequisites([string]$ProgramFiles) {
+    $cache = Get-LabCachePath $ProgramFiles
+    if (!(Test-Path -LiteralPath $cache -PathType Container)) { return @{ Reboot = $false; Preserved = $false } }
+
+    $assets = Import-PowerShellDataFile -LiteralPath (Join-Path $PSScriptRoot 'Lab.Dependencies.psd1')
+    $receiptPath = Join-Path $cache 'dependencies.json'
+    $receipt = Read-LabReceipt $receiptPath
+    if (!$receipt) {
+        $null = Remove-LabCache $cache $assets
+        return @{ Reboot = $false; Preserved = $true }
+    }
+
+    $windows = Get-CimInstance -ClassName Win32_OperatingSystem
+    $boot = Get-LabBoot $windows.LastBootUpTime
+    $receipt.Uninstalling = $true
+    if ($receipt.RebootBoot -eq $boot) {
+        Save-LabReceipt $receiptPath $receipt
+        return @{ Reboot = $true; Preserved = $receipt.Preserved }
+    }
+    $receipt.RebootBoot = ''
+    Save-LabReceipt $receiptPath $receipt
+
+    $order = $script:labDependencyOrder.Clone()
+    [Array]::Reverse($order)
+    foreach ($name in $order) {
+        if (!$receipt.Packages.ContainsKey($name)) { continue }
+        $asset = $assets[$name]
+        $entry = $receipt.Packages[$name]
+        $registrations = @(Get-LabRegistration $asset)
+        $status = Get-LabDependencyStatus $name $asset $ProgramFiles
+        $decision = Get-LabRemovalDecision $entry $registrations $status $asset
+        if ($entry.State -eq 'Removed' -and $registrations -contains $entry.Identity) {
+            $entry.State = 'Installed'
+            Save-LabReceipt $receiptPath $receipt
+            throw "$name risulta ancora registrato dopo il riavvio. Riprova la disinstallazione."
+        }
+        if ($decision -eq 'Remove') {
+            Write-Host "Rimozione di $name..."
+            $installer = Get-LabAsset $asset $cache
+            $process = Start-Process -FilePath $installer -ArgumentList $asset.UninstallArguments -PassThru -Wait -WindowStyle Hidden
+            $reboot = Test-LabRebootRequired $process.ExitCode $asset.ContainsKey('DriverVersion')
+            if ($reboot) {
+                $entry.State = 'Removed'
+                $receipt.RebootBoot = $boot
+                Save-LabReceipt $receiptPath $receipt
+                return @{ Reboot = $true; Preserved = $receipt.Preserved }
+            }
+            if (@(Get-LabRegistration $asset) -contains $entry.Identity) {
+                throw "$name risulta ancora registrato dopo la disinstallazione."
+            }
+        }
+        if ($decision -eq 'Preserve') {
+            Write-Host "Conservato $name. L'installazione registrata dal setup non corrisponde allo stato attuale."
+            $receipt.Preserved = $true
+        }
+        $receipt.Packages.Remove($name)
+        Save-LabReceipt $receiptPath $receipt
+    }
+    $cacheRemoved = Remove-LabCache $cache $assets
+    @{ Reboot = $false; Preserved = $receipt.Preserved -or !$cacheRemoved }
 }
 
 function Expand-LabEngine([string]$Archive, [string]$Engine) {
@@ -245,4 +440,4 @@ function Expand-LabEngine([string]$Archive, [string]$Engine) {
     }
 }
 
-Export-ModuleMember -Function Initialize-LabPrerequisites, Expand-LabEngine
+Export-ModuleMember -Function Initialize-LabPrerequisites, Expand-LabEngine, Undo-LabPrerequisites

@@ -4,7 +4,7 @@
 | --- | --- |
 | DSWinUnlock.Core | Decisione in base allo stato della console e regole di proprietà delle modifiche HidHide |
 | DSWinUnlock.Windows | Lettura WTS e controllo del servizio tramite le API del Gestore servizi di Windows |
-| DSWinUnlock.App | Stato effettivo del servizio e comandi Attiva e Disattiva |
+| DSWinUnlock.App | Stato effettivo del servizio e comandi Installa, Attiva, Disattiva e Disinstalla |
 | DSWinUnlock.Manager | Eseguibile DSWinUnlock.Service, orchestrazione in Sessione 0 e adattatori per DS4Windows e HidHide |
 | DSWinUnlock.Tests | Scenari con controller, sessione e clock in memoria |
 
