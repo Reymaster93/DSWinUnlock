@@ -4,16 +4,11 @@ Usa un PC di prova separato con Windows 11 x64 (24H2 o successivo), Windows Hell
 
 ## Preparazione e installazione
 
-1. Copia lo ZIP sul PC di prova insieme al file `.sha256` se fornito. Prima di estrarre, confronta l'impronta indicata con quella restituita da `Get-FileHash -Algorithm SHA256 -LiteralPath 'PERCORSO_DELLO_ZIP'`.
+1. Copia l’installer EXE sul PC di prova insieme al file `.sha256`. Prima di avviarlo, confronta l’impronta indicata con quella restituita da `Get-FileHash -Algorithm SHA256 -LiteralPath 'PERCORSO_DELL_INSTALLER'`.
 2. Annota edizione e build (`winver`). Collega il solo DualShock 4 con un cavo dati USB direttamente al PC e verifica in `joy.cpl` che i pulsanti rispondano. Con `Win+L`, verifica che il tastierino gamepad sia disponibile nella schermata PIN. Accedi di nuovo con tastiera e mouse.
-3. Estrai lo ZIP e apri Windows PowerShell a 64 bit come amministratore nella cartella estratta che contiene `DSWinUnlock-Setup.ps1`. Dopo aver autorizzato l'installazione sul PC di prova, esegui il comando seguente.
-
-   ```powershell
-   .\DSWinUnlock-Setup.ps1 -Mode LabInstall
-   ```
-
-4. Quando il setup segnala un riavvio, riavvia Windows e rilancia lo stesso comando. Il setup rilegge lo stato e riusa i componenti già installati e compatibili. Si ferma se trova una dipendenza incompatibile, un profilo DS4Windows di LocalSystem o attività di DS4Windows-Switch. Un Visual C++ Redistributable x64 preesistente sotto `14.50.35719.0` viene segnalato come conflitto. In quel caso annota il messaggio e valuta nella chat di collaudo l'aggiornamento ufficiale indicato in `DEPENDENCIES.md`.
-5. Apri `C:\Program Files\DSWinUnlock\DSWinUnlock.exe`. Verifica che il servizio sia disattivato. Dopo aver autorizzato l'attivazione sul PC di prova, premi **Attiva** e verifica che il servizio risulti attivo.
+3. Dopo aver autorizzato l’installazione sul PC di prova, avvia l’installer EXE. Verifica che **Apri DSWinUnlock** sia deselezionato in partenza e che **Fine** con la casella deselezionata chiuda il setup. Annota se hai richiesto il collegamento sul desktop.
+4. Quando il setup segnala un riavvio, riavvia Windows e rilancia lo stesso installer. Il setup rilegge lo stato e riusa i componenti già installati e compatibili. Si ferma se trova una dipendenza incompatibile, un profilo DS4Windows di LocalSystem o attività di DS4Windows-Switch. Un Visual C++ Redistributable x64 preesistente sotto `14.50.35719.0` viene segnalato come conflitto. In quel caso annota il messaggio e valuta nella chat di collaudo l’aggiornamento ufficiale indicato in `DEPENDENCIES.md`.
+5. Apri DSWinUnlock dal menu Start. Verifica che il servizio sia disattivato. Dopo aver autorizzato l’attivazione sul PC di prova, premi **Attiva** e verifica che il servizio risulti attivo.
 
 Il setup scarica i pacchetti dai rispettivi manutentori e verifica il catalogo di impronte SHA-256. Per gli installer controlla anche firma Windows ed editore. Il motore e il profilo dedicato vengono preparati in `C:\Program Files\DSWinUnlock\Engine`. Il setup non avvia il servizio e non rimuove driver condivisi.
 
@@ -29,7 +24,7 @@ Il setup scarica i pacchetti dai rispettivi manutentori e verifica il catalogo d
    Get-Content -LiteralPath 'C:\Program Files\DSWinUnlock\Service\service.log' -Encoding UTF8 -Tail 100
    ```
 
-Per confrontare i risultati, conserva insieme all'esito l'impronta dello ZIP, la build Windows, modello e collegamento del controller, l'ora di apertura del tastierino e quella della commutazione. Nelle prove VMware con DS4 USB sono stati rilevati input XInput in una sessione utente bloccata, mentre il tastierino non riceveva cifre. Si sono verificati anche timeout intermittenti dell'Xbox virtuale. La prova su PC fisico raccoglie un secondo riscontro in un ambiente diverso.
+Per confrontare i risultati, conserva insieme all'esito l'impronta del pacchetto, la build Windows, modello e collegamento del controller, l'ora di apertura del tastierino e quella della commutazione. Nelle prove VMware con DS4 USB sono stati rilevati input XInput in una sessione utente bloccata, mentre il tastierino non riceveva cifre. Si sono verificati anche timeout intermittenti dell'Xbox virtuale. La prova su PC fisico raccoglie un secondo riscontro in un ambiente diverso.
 
 ## Prove successive
 
@@ -42,6 +37,6 @@ Per confrontare i risultati, conserva insieme all'esito l'impronta dello ZIP, la
 
 ## Disinstallazione
 
-1. Nell’app installata premi **Disinstalla**. Se il setup richiede un riavvio, riapri l’app dopo il riavvio e premi di nuovo **Disinstalla**.
-2. Verifica che il servizio `DSWinUnlock` e le cartelle `DSWinUnlock` e `DSWinUnlock-LabCache` in Program Files siano stati rimossi. Controlla in `joy.cpl` che il controller fisico risponda e confronta driver, runtime e regole HidHide con quelli presenti prima dell’installazione.
-3. Ripeti la prova con alcune dipendenze già presenti. Verifica che rimangano installate. Per provare l’annullamento del setup a metà installazione, usa **Disinstalla** dall’eseguibile del pacchetto estratto.
+1. Chiudi l’app e seleziona **Disinstalla** da **Impostazioni → App → App installate → DSWinUnlock**. Se il setup richiede un riavvio, torna in **App installate** dopo il riavvio e seleziona di nuovo **Disinstalla**.
+2. Verifica la rimozione della voce in **App installate**, dei collegamenti, del servizio `DSWinUnlock` e delle cartelle `DSWinUnlock`, `DSWinUnlock Setup` e `DSWinUnlock-LabCache` in Programmi. Controlla in `joy.cpl` che il controller fisico risponda e confronta driver, runtime e regole HidHide con quelli presenti prima dell’installazione.
+3. Ripeti la prova con alcune dipendenze già presenti e verifica che rimangano installate.

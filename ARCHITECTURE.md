@@ -4,9 +4,11 @@
 | --- | --- |
 | DSWinUnlock.Core | Decisione in base allo stato della console e regole di proprietà delle modifiche HidHide |
 | DSWinUnlock.Windows | Lettura WTS e controllo del servizio tramite le API del Gestore servizi di Windows |
-| DSWinUnlock.App | Stato effettivo del servizio e comandi Installa, Attiva, Disattiva e Disinstalla |
+| DSWinUnlock.App | Stato del servizio e comandi Attiva e Disattiva. Il pacchetto ZIP offre anche Installa e Disinstalla. |
 | DSWinUnlock.Manager | Eseguibile DSWinUnlock.Service, orchestrazione in Sessione 0 e adattatori per DS4Windows e HidHide |
 | DSWinUnlock.Tests | Scenari con controller, sessione e clock in memoria |
+
+L’installer Inno Setup richiama lo script PowerShell che prepara i prerequisiti, copia l’app in Programmi e registra il servizio disabilitato. Inno Setup aggiunge i collegamenti e la voce in **App installate**, che richiama lo stesso script per la rimozione.
 
 L'interfaccia legge lo stato e il tipo di avvio dal Gestore servizi. Il cambio avviene tramite la stessa applicazione avviata con elevazione, solo dopo la scelta dell'utente. Il tipo di avvio in Windows rende persistente la scelta. L'arresto del servizio prova a rimuovere l'emulazione e ripristinare la visibilità prima di confermare la disattivazione.
 

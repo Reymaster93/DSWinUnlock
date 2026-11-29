@@ -4,6 +4,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using DSWinUnlock.Windows;
+using Microsoft.Win32;
 
 namespace DSWinUnlock.App;
 
@@ -11,6 +12,8 @@ public partial class MainWindow : Window
 {
     private const string SetupFileName = "DSWinUnlock-Setup.ps1";
     private const string UninstallModuleName = "DSWinUnlock-Uninstall.psm1";
+    private const string InstallerRegistryKey =
+        @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\DSWinUnlock.Setup_is1";
     private readonly DispatcherTimer refreshTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly string setupScript = Path.Combine(AppContext.BaseDirectory, SetupFileName);
     private bool reading;
@@ -45,7 +48,8 @@ public partial class MainWindow : Window
             var hasCache = HasSetupCache();
             var canInstall = !hasService && !hasInstallDirectory && File.Exists(setupScript) &&
                 File.Exists(Path.Combine(AppContext.BaseDirectory, "Lab.Dependencies.psd1"));
-            var canUninstall = (hasService || hasInstallDirectory || hasCache) && FindUninstallScript() is not null;
+            var canUninstall = (hasService || hasInstallDirectory || hasCache) && FindUninstallScript() is not null &&
+                !IsInstallerRegistered();
             ServiceStatus.Text = status.State switch
             {
                 ServiceRunState.Missing when hasInstallDirectory => "Servizio assente · sono presenti file di DSWinUnlock.",
@@ -124,6 +128,12 @@ public partial class MainWindow : Window
             ? setupScript : null;
     }
 
+    private static bool IsInstallerRegistered()
+    {
+        using var key = Registry.LocalMachine.OpenSubKey(InstallerRegistryKey);
+        return key?.GetValue("UninstallString") is string { Length: > 0 };
+    }
+
     private async void Install(object sender, RoutedEventArgs e)
     {
         if (changing || MessageBox.Show(this,
@@ -138,7 +148,7 @@ public partial class MainWindow : Window
 
     private async void Uninstall(object sender, RoutedEventArgs e)
     {
-        if (changing || FindUninstallScript() is not { } script || MessageBox.Show(this,
+        if (changing || IsInstallerRegistered() || FindUninstallScript() is not { } script || MessageBox.Show(this,
             "Verranno rimossi DSWinUnlock, il profilo dedicato e le dipendenze registrate come installate da DSWinUnlock. " +
             "Le dipendenze preesistenti o di origine incerta saranno conservate. Altri programmi potrebbero usare i componenti rimossi. " +
             "Potrebbe servire un riavvio. Tieni disponibili tastiera e mouse per accedere a Windows. Continuare?",

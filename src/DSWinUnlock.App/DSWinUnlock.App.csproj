@@ -4,8 +4,10 @@
     <OutputType>WinExe</OutputType>
     <AssemblyName>DSWinUnlock</AssemblyName>
     <UseWPF>true</UseWPF>
+    <ApplicationIcon>../../assets/DSWinUnlock.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../DSWinUnlock.Windows/DSWinUnlock.Windows.csproj" />
+    <Resource Include="../../assets/DSWinUnlock.ico" Link="DSWinUnlock.ico" />
   </ItemGroup>
 </Project>

@@ -4,37 +4,43 @@ DSWinUnlock ti permette di usare un controller PlayStation sul tastierino del PI
 
 ## Scarica e installa
 
-**[Scarica DSWinUnlock v1.1.0 per Windows 11 x64](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.1.0/DSWinUnlock-1.1.0-win-x64.zip)** · [Note di rilascio](https://github.com/Reymaster93/DSWinUnlock/releases/tag/v1.1.0) · [Impronta SHA-256](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.1.0/DSWinUnlock-1.1.0-win-x64.zip.sha256)
+**[Scarica DSWinUnlock v1.2.0 per Windows 11 x64](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.2.0/DSWinUnlock-Setup-1.2.0-win-x64.exe)** · [Ultima release stabile](https://github.com/Reymaster93/DSWinUnlock/releases/latest) · [Tutte le versioni](https://github.com/Reymaster93/DSWinUnlock/releases) · [Impronta SHA-256](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.2.0/DSWinUnlock-Setup-1.2.0-win-x64.exe.sha256)
 
 Servono **Windows 11 x64 24H2 o successivo** con il tastierino gamepad di Windows Hello PIN già disponibile, un account amministratore, Internet durante il setup e un solo DualShock 4 originale o DualSense standard. Tieni disponibili tastiera e mouse o un altro metodo di accesso mentre provi il controller.
 
-1. Scarica lo ZIP dagli asset della release. Per verificarlo, confronta il valore nel file `.sha256` con `Get-FileHash -Algorithm SHA256 .\DSWinUnlock-1.1.0-win-x64.zip`.
-2. Nelle **Proprietà** dello ZIP, seleziona **Sblocca** se Windows mostra l’opzione, poi usa **Estrai tutto**. Il pacchetto include l’eseguibile e i file necessari al setup. L’eseguibile DSWinUnlock è privo di firma Authenticode.
-3. Apri **`DSWinUnlock.exe`** nella cartella estratta, premi **Installa** e conferma la richiesta di Windows. Il setup scarica le dipendenze mancanti dai rispettivi manutentori, verifica i file e registra il servizio con l’avvio disabilitato.
-4. Se il setup richiede un riavvio, riavvia Windows, riapri lo stesso eseguibile dalla cartella estratta e premi di nuovo **Installa**. Ripeti finché l’installazione è completata. L’app installata si trova in `C:\Program Files\DSWinUnlock\DSWinUnlock.exe`.
-5. Collega il controller e premi **Attiva**. Usa `Win+L` e attendi che il controller sia pronto prima di aprire il tastierino del PIN.
+1. Scarica l’installer EXE. Per verificarlo, confronta il valore nel file `.sha256` con `Get-FileHash -Algorithm SHA256 .\DSWinUnlock-Setup-1.2.0-win-x64.exe`. L’installer è privo di firma Authenticode.
+2. Avvia il setup e conferma la richiesta di Windows. Il setup scarica le dipendenze mancanti dai rispettivi manutentori, verifica i file e registra il servizio con l’avvio disabilitato. Puoi scegliere di aggiungere anche un collegamento sul desktop.
+3. Se il setup richiede un riavvio, riavvia Windows e avvia di nuovo lo stesso installer.
+4. Premi **Fine** per chiudere il setup. Se selezioni **Apri DSWinUnlock**, si apre l’app installata in Programmi. Puoi riaprirla dal menu Start.
+5. Collega il controller e premi **Attiva** nell’app. Usa `Win+L` e attendi che il controller sia pronto prima di aprire il tastierino del PIN.
 
 <details>
 <summary>Scarica da PowerShell</summary>
 
-Esegui questi comandi nella cartella in cui vuoi salvare lo ZIP.
+Esegui questi comandi nella cartella in cui vuoi salvare l’installer.
 
 ```powershell
-$url = 'https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.1.0/DSWinUnlock-1.1.0-win-x64.zip'
-Invoke-WebRequest -Uri $url -UseBasicParsing -OutFile '.\DSWinUnlock-1.1.0-win-x64.zip'
+$url = 'https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.2.0/DSWinUnlock-Setup-1.2.0-win-x64.exe'
+Invoke-WebRequest -Uri $url -UseBasicParsing -OutFile '.\DSWinUnlock-Setup-1.2.0-win-x64.exe'
 ```
 
-Dopo il download, estrai lo ZIP, apri `DSWinUnlock.exe` e premi **Installa**.
+Dopo il download, avvia `DSWinUnlock-Setup-1.2.0-win-x64.exe`.
 
 </details>
 
 ## Disinstalla
 
-Apri **DSWinUnlock.exe**, premi **Disinstalla** e conferma la richiesta di Windows. Il setup arresta il servizio, ripristina le regole HidHide modificate da DSWinUnlock e rimuove il servizio, il profilo dedicato e i file del setup. Se viene richiesto un riavvio, riapri l’app dopo il riavvio e premi di nuovo **Disinstalla**.
+Chiudi DSWinUnlock e apri **Impostazioni → App → App installate → DSWinUnlock → Disinstalla**. Il setup arresta il servizio, ripristina le regole HidHide modificate da DSWinUnlock e rimuove il servizio, il profilo dedicato e i collegamenti. Se viene richiesto un riavvio, torna in **App installate** dopo il riavvio e seleziona di nuovo **Disinstalla**.
 
 Il setup rimuove i driver e i runtime solo quando ha registrato di averli installati e può ancora identificare gli stessi componenti. Le dipendenze preesistenti, sostituite o di origine incerta vengono conservate.
 
-Per annullare un’installazione interrotta, premi **Disinstalla** dall’eseguibile nella cartella estratta. Per aggiornare dalla **v1.0.0**, chiudi la vecchia app, apri l’eseguibile della **v1.1.0** dalla cartella estratta e premi **Disinstalla**, poi **Installa**. I driver e i runtime della v1.0.0 vengono conservati perché quella versione non ne registrava la provenienza. La v1.1.0 riutilizza quelli compatibili.
+## Aggiorna da una versione precedente
+
+Rimuovi la versione installata prima di avviare il nuovo setup.
+
+- **v1.2.0 e successive**. Usa **App installate**.
+- **v1.1.0**. Apri l’app e premi **Disinstalla**.
+- **v1.0.0**. Chiudi la vecchia app, estrai lo ZIP della v1.1.0, apri `DSWinUnlock.exe` e premi **Disinstalla**. Il setup conserva i driver e i runtime di cui la v1.0.0 non registrava la provenienza. [Scarica la v1.1.0](https://github.com/Reymaster93/DSWinUnlock/releases/tag/v1.1.0)
 
 ## Uso e compatibilità
 
@@ -57,12 +63,12 @@ flowchart TD
 
 La combinazione di questa release usa **DS4Windows 3.9.9, HidHide 1.5.230 e ViGEmBus 1.22.0**. Il motore richiede .NET Desktop Runtime 8.0.34 e Visual C++ Redistributable x64. **.NET 8 e ViGEmBus sono fuori supporto.** Il pacchetto include il runtime .NET 10 dell’app e del servizio. Le dipendenze del controller arrivano dai download originali. [Versioni, fonti e licenze](DEPENDENCIES.md)
 
-I test automatici coprono la commutazione, il ripristino delle regole HidHide e i flussi simulati di installazione e disinstallazione. Il protocollo per verificare una combinazione specifica di PC, controller e collegamento USB o Bluetooth è incluso nello ZIP come `LAB.md`. [Protocollo su PC fisico](https://github.com/Reymaster93/DSWinUnlock/blob/v1.1.0/deploy/LAB.md)
+I test automatici coprono la commutazione, il ripristino delle regole HidHide e i flussi simulati di installazione e disinstallazione. Il protocollo descrive come verificare una combinazione specifica di PC, controller e collegamento USB o Bluetooth. [Protocollo su PC fisico](deploy/LAB.md)
 
 <details>
-<summary>Installazione da PowerShell o diagnosi del setup</summary>
+<summary>Setup da PowerShell per il pacchetto di sviluppo</summary>
 
-Apri Windows PowerShell a 64 bit come amministratore nella cartella estratta ed esegui lo stesso setup richiamato dall’app.
+Genera il pacchetto di sviluppo con `Build-Package.ps1 -Lab`. Apri Windows PowerShell a 64 bit come amministratore nella cartella generata ed esegui il setup.
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\DSWinUnlock-Setup.ps1 -Mode LabInstall
@@ -84,3 +90,19 @@ dotnet run --project tests/DSWinUnlock.Tests
 ```
 
 L’ultimo comando genera il pacchetto installabile in `artifacts/DSWinUnlock-lab-win-x64`. Compilarlo o estrarlo lascia il servizio fermo. [Architettura](ARCHITECTURE.md) · [Licenza MIT](LICENSE)
+
+### Crea l’installer EXE
+
+Su Windows, installa Inno Setup 6.5 o successivo e compila dalla radice del repository.
+
+```powershell
+.\deploy\Build-Installer.ps1
+```
+
+L’installer viene creato in `artifacts/installer`. Include l’app, il servizio e gli avvisi di licenza. Scarica i prerequisiti mancanti durante l’installazione.
+
+## Versioni su GitHub
+
+Ogni versione pubblicata ha un tag `vX.Y.Z`, una release con le note, un pacchetto per Windows x64 e la relativa impronta SHA-256. Le release v1.0.0 e v1.1.0 contengono lo ZIP originale. Dalla v1.2.0 il pacchetto pubblicato è l’installer EXE. [Archivio delle release](https://github.com/Reymaster93/DSWinUnlock/releases)
+
+Per preparare una nuova release, aggiorna `VersionPrefix` in `Directory.Build.props`, esegui i test e genera l’installer. Crea il tag sul commit da cui hai compilato, poi allega l’EXE e la relativa impronta alla release. Usa un nuovo tag per ogni aggiornamento.

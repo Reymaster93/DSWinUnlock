@@ -6,6 +6,9 @@ param(
     [string]$Mode = 'Status',
     [switch]$ShowErrors,
     [switch]$ShowResult,
+    [ValidatePattern('^\d+\.\d+\.\d+$')]
+    [string]$InstallerVersion,
+    [string]$ErrorLog,
     [ValidateRange(0, [int]::MaxValue)]
     [int]$WaitForProcessId
 )
@@ -20,6 +23,7 @@ if ($Mode -eq 'Status') {
 if (![Environment]::Is64BitProcess) { throw 'Usa PowerShell a 64 bit.' }
 $programFiles = [Environment]::GetFolderPath([Environment+SpecialFolder]::ProgramFiles)
 $destination = Join-Path $programFiles $name
+$installerMarker = 'installer-version.txt'
 $lab = $Mode -eq 'LabInstall'
 $mutex = [Threading.Mutex]::new($false, 'Global\DSWinUnlock.Setup')
 $locked = $false
@@ -54,12 +58,26 @@ try {
         exit $result
     }
 
-    if (Get-Service -Name $name -ErrorAction SilentlyContinue) { throw 'Il servizio e gia registrato.' }
+    $service = Get-Service -Name $name -ErrorAction SilentlyContinue
+    if ($service -and $lab -and $InstallerVersion) {
+        # Setup may have installed the payload before registration of the uninstaller was interrupted.
+        $versionFile = Join-Path $destination $installerMarker
+        $serviceExe = Join-Path $destination 'Service\DSWinUnlock.Service.exe'
+        if ((Test-Path -LiteralPath $versionFile -PathType Leaf) -and
+            [IO.File]::ReadAllText($versionFile) -ceq $InstallerVersion -and
+            (Test-Path -LiteralPath (Join-Path $destination 'DSWinUnlock.exe') -PathType Leaf) -and
+            (Test-Path -LiteralPath $serviceExe -PathType Leaf) -and
+            (Get-CimInstance -ClassName Win32_Service -Filter "Name='DSWinUnlock'").PathName -ieq ('"' + $serviceExe + '" --service')) {
+            Write-Output "DSWinUnlock e gia pronto in $destination. Il setup puo completare la registrazione."
+            exit 0
+        }
+    }
+    if ($service) { throw 'DSWinUnlock e gia installato. Disinstalla la versione esistente prima di continuare.' }
     if (Test-Path -LiteralPath $destination) { throw 'La cartella di installazione esiste gia.' }
 
     $payload = @('DSWinUnlock.exe', 'Service', 'DSWinUnlock-Setup.ps1', 'DSWinUnlock-Uninstall.psm1')
     $payload += @(Get-ChildItem -LiteralPath $PSScriptRoot -File | Where-Object {
-        $_.Name -in 'LICENSE', 'DEPENDENCIES.md' -or
+        $_.Name -in 'LICENSE', 'DEPENDENCIES.md', 'InnoSetup.LICENSE.txt' -or
         $_.Name -match '^(Microsoft\.(NETCore|WindowsDesktop)\.App\.Runtime\.win-x64|System\.(Diagnostics\.EventLog|ServiceProcess\.ServiceController))\.\d+\.\d+\.\d+\.(LICENSE(\.TXT)?|THIRD-PARTY-NOTICES\.TXT)$'
     } | Select-Object -ExpandProperty Name)
     if ($lab) {
@@ -104,6 +122,9 @@ try {
         }
 
         [IO.File]::WriteAllText((Join-Path $stage 'installation-owner.txt'), $name)
+        if ($lab -and $InstallerVersion) {
+            [IO.File]::WriteAllText((Join-Path $stage $installerMarker), $InstallerVersion)
+        }
         [IO.Directory]::Move($stage, $destination)
         $placed = $true
         $serviceExe = Join-Path $destination 'Service\DSWinUnlock.Service.exe'
@@ -124,6 +145,7 @@ try {
     Write-Output "DSWinUnlock installato in $destination. Il servizio e disattivato."
 }
 catch {
+    if ($ErrorLog) { Set-Content -LiteralPath $ErrorLog -Value $_.Exception.Message -Encoding Unicode }
     if ($ShowErrors -or $ShowResult) {
         Write-Host $_.Exception.Message -ForegroundColor Red
         if ($locked) {
