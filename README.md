@@ -4,11 +4,11 @@ DSWinUnlock ti permette di usare un controller PlayStation sul tastierino del PI
 
 ## Scarica e installa
 
-**[Scarica DSWinUnlock v1.2.0 per Windows 11 x64](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.2.0/DSWinUnlock-Setup-1.2.0-win-x64.exe)** · [Ultima release stabile](https://github.com/Reymaster93/DSWinUnlock/releases/latest) · [Tutte le versioni](https://github.com/Reymaster93/DSWinUnlock/releases) · [Impronta SHA-256](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.2.0/DSWinUnlock-Setup-1.2.0-win-x64.exe.sha256)
+**[Scarica DSWinUnlock v1.2.1 per Windows 11 x64](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.2.1/DSWinUnlock-Setup-1.2.1-win-x64.exe)** · [Ultima release stabile](https://github.com/Reymaster93/DSWinUnlock/releases/latest) · [Tutte le versioni](https://github.com/Reymaster93/DSWinUnlock/releases) · [Impronta SHA-256](https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.2.1/DSWinUnlock-Setup-1.2.1-win-x64.exe.sha256)
 
 Servono **Windows 11 x64 24H2 o successivo** con il tastierino gamepad di Windows Hello PIN già disponibile, un account amministratore, Internet durante il setup e un solo DualShock 4 originale o DualSense standard. Tieni disponibili tastiera e mouse o un altro metodo di accesso mentre provi il controller.
 
-1. Scarica l’installer EXE. Per verificarlo, confronta il valore nel file `.sha256` con `Get-FileHash -Algorithm SHA256 .\DSWinUnlock-Setup-1.2.0-win-x64.exe`. L’installer è privo di firma Authenticode.
+1. Scarica l’installer EXE. Per verificarlo, confronta il valore nel file `.sha256` con `Get-FileHash -Algorithm SHA256 .\DSWinUnlock-Setup-1.2.1-win-x64.exe`. L’installer è privo di firma Authenticode.
 2. Avvia il setup e conferma la richiesta di Windows. Il setup scarica le dipendenze mancanti dai rispettivi manutentori, verifica i file e registra il servizio con l’avvio disabilitato. Puoi scegliere di aggiungere anche un collegamento sul desktop.
 3. Se il setup richiede un riavvio, riavvia Windows e avvia di nuovo lo stesso installer.
 4. Premi **Fine** per chiudere il setup. Se selezioni **Apri DSWinUnlock**, si apre l’app installata in Programmi. Puoi riaprirla dal menu Start.
@@ -20,11 +20,11 @@ Servono **Windows 11 x64 24H2 o successivo** con il tastierino gamepad di Window
 Esegui questi comandi nella cartella in cui vuoi salvare l’installer.
 
 ```powershell
-$url = 'https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.2.0/DSWinUnlock-Setup-1.2.0-win-x64.exe'
-Invoke-WebRequest -Uri $url -UseBasicParsing -OutFile '.\DSWinUnlock-Setup-1.2.0-win-x64.exe'
+$url = 'https://github.com/Reymaster93/DSWinUnlock/releases/download/v1.2.1/DSWinUnlock-Setup-1.2.1-win-x64.exe'
+Invoke-WebRequest -Uri $url -UseBasicParsing -OutFile '.\DSWinUnlock-Setup-1.2.1-win-x64.exe'
 ```
 
-Dopo il download, avvia `DSWinUnlock-Setup-1.2.0-win-x64.exe`.
+Dopo il download, avvia `DSWinUnlock-Setup-1.2.1-win-x64.exe`.
 
 </details>
 

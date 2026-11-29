@@ -155,6 +155,27 @@ function Test-LabRebootRequired([int]$ExitCode, [bool]$IsDriver) {
     $IsDriver -or ($ExitCode -in 3010, 1641)
 }
 
+function Get-LabHidHideDesktopShortcutPath {
+    $desktop = [Environment]::GetFolderPath([Environment+SpecialFolder]::CommonDesktopDirectory)
+    if ($desktop) { Join-Path $desktop 'HidHide Configuration Client.lnk' }
+}
+
+function Remove-LabHidHideDesktopShortcut([string]$Path, [string]$ProgramFiles) {
+    try {
+        $item = Get-Item -LiteralPath $Path -Force -ErrorAction SilentlyContinue
+        if (!$item -or $item.PSIsContainer -or ($item.Attributes -band [IO.FileAttributes]::ReparsePoint)) { return }
+
+        $client = Join-Path $ProgramFiles 'Nefarius Software Solutions\HidHide\x64\HidHideClient.exe'
+        $shell = New-Object -ComObject WScript.Shell -ErrorAction Stop
+        if ($shell.CreateShortcut($item.FullName).TargetPath -ieq $client) {
+            Remove-Item -LiteralPath $item.FullName -ErrorAction Stop
+        }
+    }
+    catch {
+        Write-Warning "Impossibile rimuovere il collegamento di HidHide dal desktop: $($_.Exception.Message)"
+    }
+}
+
 function Get-LabCachePath([string]$ProgramFiles) {
     $path = Join-Path ([IO.Path]::GetFullPath($ProgramFiles)) 'DSWinUnlock-LabCache'
     $item = Get-Item -LiteralPath $path -Force -ErrorAction SilentlyContinue
@@ -324,6 +345,11 @@ function Initialize-LabPrerequisites([string]$ProgramFiles) {
         Assert-LabAsset $asset $installers[$name]
         $receipt.Packages[$name] = @{ State = 'Pending'; Identity = ''; Sha256 = $asset.Sha256 }
         Save-LabReceipt $receiptPath $receipt
+        $desktopShortcut = $null
+        if ($name -eq 'HidHide') {
+            $candidate = Get-LabHidHideDesktopShortcutPath
+            if ($candidate -and !(Test-Path -LiteralPath $candidate)) { $desktopShortcut = $candidate }
+        }
         $process = Start-Process -FilePath $installers[$name] -ArgumentList $asset.Arguments -PassThru -Wait -WindowStyle Hidden
         $reboot = Test-LabRebootRequired $process.ExitCode $asset.ContainsKey('DriverVersion')
         $registrations = @(Get-LabRegistration $asset)
@@ -332,6 +358,7 @@ function Initialize-LabPrerequisites([string]$ProgramFiles) {
         }
         if ($reboot) { $receipt.RebootBoot = $boot }
         Save-LabReceipt $receiptPath $receipt
+        if ($desktopShortcut) { Remove-LabHidHideDesktopShortcut $desktopShortcut $ProgramFiles }
         if ($reboot) { return @{ Reboot = $true; Engine = $null } }
         if ((Get-LabDependencyStatus $name $asset $ProgramFiles) -ne 'Ready') {
             throw "$name non risulta pronto dopo il setup. Controlla i log del relativo installer."

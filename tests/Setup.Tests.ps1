@@ -54,6 +54,8 @@ $module = Import-Module (Join-Path $repo 'deploy\DSWinUnlock-Lab.psm1') -Force -
     $null = New-Item -ItemType Directory -Path $fixture
     try {
         $assets = Import-PowerShellDataFile -LiteralPath (Join-Path $Repo 'deploy\Lab.Dependencies.psd1')
+        $shortcut = Join-Path $fixture 'HidHide Configuration Client.lnk'
+        $client = Join-Path $fixture 'Nefarius Software Solutions\HidHide\x64\HidHideClient.exe'
         $script:labFixture = @{
             Boot = [datetime]::new(2026, 1, 1)
             Status = @{ VisualCpp = 'Ready'; DesktopRuntime = 'Missing'; ViGEmBus = 'Missing'; HidHide = 'Missing' }
@@ -61,6 +63,8 @@ $module = Import-Module (Join-Path $repo 'deploy\DSWinUnlock-Lab.psm1') -Force -
             Names = @{}
             Events = [Collections.Generic.List[string]]::new()
             FailRemoval = $false
+            Shortcut = $shortcut
+            Client = $client
         }
         foreach ($name in $order) { $script:labFixture.Names[$assets[$name].Name] = $name }
         function script:Get-CimInstance([string]$ClassName) {
@@ -82,6 +86,16 @@ $module = Import-Module (Join-Path $repo 'deploy\DSWinUnlock-Lab.psm1') -Force -
         }
         function script:Assert-LabAsset { }
         function script:Get-LabAsset([hashtable]$Asset, [string]$Cache) { Join-Path $Cache $Asset.Name }
+        function script:Get-LabHidHideDesktopShortcutPath { $script:labFixture.Shortcut }
+        function script:New-Object {
+            [CmdletBinding()]
+            param([string]$ComObject)
+            if ($ComObject -ne 'WScript.Shell') { throw "Oggetto COM inatteso nel test: $ComObject" }
+            [pscustomobject]@{} | Add-Member -MemberType ScriptMethod -Name CreateShortcut -PassThru -Value {
+                param($Path)
+                @{ TargetPath = [IO.File]::ReadAllText($Path) }
+            }
+        }
         function script:Start-Process($FilePath, $ArgumentList, [switch]$PassThru, [switch]$Wait, $WindowStyle) {
             $name = $script:labFixture.Names[[IO.Path]::GetFileName($FilePath)]
             if ($ArgumentList -match '/uninstall|/x ') {
@@ -94,6 +108,9 @@ $module = Import-Module (Join-Path $repo 'deploy\DSWinUnlock-Lab.psm1') -Force -
                 $script:labFixture.Events.Add("Install $name")
                 $script:labFixture.Status[$name] = 'Ready'
                 $script:labFixture.Registrations[$name] = "installed-$name"
+                if ($name -eq 'HidHide' -and ![IO.File]::Exists($script:labFixture.Shortcut)) {
+                    [IO.File]::WriteAllText($script:labFixture.Shortcut, $script:labFixture.Client)
+                }
             }
             @{ ExitCode = 0 }
         }
@@ -107,6 +124,7 @@ $module = Import-Module (Join-Path $repo 'deploy\DSWinUnlock-Lab.psm1') -Force -
 
         $script:labFixture.Boot = $script:labFixture.Boot.AddDays(1)
         Assert-Test ((Initialize-LabPrerequisites $fixture).Reboot) 'Il riavvio dopo il secondo driver e stato perso.'
+        Assert-Test (!(Test-Path -LiteralPath $shortcut)) 'Collegamento di HidHide creato durante il setup rimasto sul desktop.'
         Assert-Test ((Undo-LabPrerequisites $fixture).Reboot) 'Avvio di una rimozione prima del riavvio richiesto.'
         Assert-Fails { Initialize-LabPrerequisites $fixture } 'Reinstallazione consentita durante una rimozione.'
         'PASS registro delle sole dipendenze aggiunte e ripresa del setup dopo il riavvio'
@@ -136,6 +154,15 @@ $module = Import-Module (Join-Path $repo 'deploy\DSWinUnlock-Lab.psm1') -Force -
         Assert-Test (!$step.Reboot -and $step.Preserved -and !$script:labFixture.Events.Count -and
             !(Test-Path -LiteralPath $legacyFile) -and (Test-Path -LiteralPath $unknownFile)) 'Pulizia della cache legacy errata.'
         'PASS cache legacy rimossa senza toccare i componenti condivisi o i file estranei'
+
+        [IO.File]::WriteAllText($shortcut, 'AltraApp.exe')
+        Remove-LabHidHideDesktopShortcut $shortcut $fixture
+        Assert-Test ((Get-Content -Raw -LiteralPath $shortcut) -eq 'AltraApp.exe') 'Rimosso un collegamento omonimo con una destinazione diversa.'
+        [IO.File]::WriteAllText($shortcut, $client)
+        $script:labFixture.Status.DesktopRuntime = 'Ready'
+        $step = Initialize-LabPrerequisites $fixture
+        Assert-Test ($step.Reboot -and (Get-Content -Raw -LiteralPath $shortcut) -eq $client) 'Rimosso un collegamento di HidHide preesistente.'
+        'PASS rimozione del solo collegamento desktop di HidHide creato dal setup'
     }
     finally { Remove-Item -LiteralPath $fixture -Recurse -Force }
 } $repo
