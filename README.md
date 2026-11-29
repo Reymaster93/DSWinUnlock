@@ -2,7 +2,9 @@
 
 <img src="assets/DSWinUnlock.png" alt="Logo DSWinUnlock con controller e lucchetto" width="112">
 
-DSWinUnlock ti permette di usare un controller PlayStation sul tastierino del PIN di Windows 11. Quando il PC è bloccato o in attesa del primo accesso a Windows, il servizio presenta il controller come un pad Xbox virtuale. Dopo lo sblocco ripristina la modalità nativa per i giochi. Inserisci il PIN sul tastierino di Windows Hello, che gestisce l’autenticazione.
+DSWinUnlock ti permette di inserire il PIN di Windows 11 con un controller PlayStation. Quando il PC è bloccato o in attesa del primo accesso, il servizio traduce i comandi del controller PlayStation in quelli di un pad Xbox virtuale.
+
+Il tastierino del PIN di Windows Hello mostra il tasto Xbox associato a ogni cifra. Premi i pulsanti equivalenti sul controller PlayStation per digitare il PIN. Dopo lo sblocco, il controller torna alla modalità nativa per i giochi.
 
 ## Scarica e installa
 
