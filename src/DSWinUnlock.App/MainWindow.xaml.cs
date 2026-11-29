@@ -16,6 +16,9 @@ public partial class MainWindow : Window
         @"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\DSWinUnlock.Setup_is1";
     private readonly DispatcherTimer refreshTimer = new() { Interval = TimeSpan.FromSeconds(2) };
     private readonly string setupScript = Path.Combine(AppContext.BaseDirectory, SetupFileName);
+    private readonly DiagnosticLog operationsLog = new(DiagnosticLog.ApplicationPath, createDirectory: true);
+    private LogWindow? logWindow;
+    private string? readFailure;
     private bool reading;
     private bool changing;
 
@@ -29,6 +32,22 @@ public partial class MainWindow : Window
         };
         refreshTimer.Tick += async (_, _) => await RefreshAsync();
         Closed += (_, _) => refreshTimer.Stop();
+    }
+
+    private void ShowLogs(object sender, RoutedEventArgs e)
+    {
+        if (logWindow is { } existing)
+        {
+            if (existing.WindowState == WindowState.Minimized)
+                existing.WindowState = WindowState.Normal;
+            existing.Activate();
+            return;
+        }
+
+        var window = new LogWindow { Owner = this };
+        window.Closed += (_, _) => logWindow = null;
+        logWindow = window;
+        window.Show();
     }
 
     private async Task RefreshAsync()
@@ -71,12 +90,19 @@ public partial class MainWindow : Window
             EnableButton.Visibility = DisableButton.Visibility = !hasService && (canInstall || canUninstall)
                 ? Visibility.Collapsed : Visibility.Visible;
             SetActions(status.CanEnable, status.CanDisable, canInstall, canUninstall);
+            readFailure = null;
         }
         catch (Exception error)
         {
             if (!changing)
             {
-                ServiceStatus.Text = $"Stato non leggibile · {error.InnerException?.Message ?? error.Message}";
+                var detail = error.InnerException?.Message ?? error.Message;
+                ServiceStatus.Text = $"Stato non leggibile · {detail}";
+                if (readFailure != detail)
+                {
+                    operationsLog.Write(ServiceStatus.Text);
+                    readFailure = detail;
+                }
                 ServiceDetail.Visibility = Visibility.Collapsed;
                 SetActions(false, false);
             }
@@ -93,7 +119,7 @@ public partial class MainWindow : Window
         if (status.State is not (ServiceRunState.Running or ServiceRunState.Stopped))
             return (status, "");
 
-        var path = Path.Combine(WindowsServiceControl.InstallPath, "Service", "status.txt");
+        var path = Path.Combine(DiagnosticLog.ServiceDirectory, "status.txt");
         try
         {
             using var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
@@ -165,6 +191,7 @@ public partial class MainWindow : Window
         SetActions(false, false);
         var operation = uninstall ? "Disinstallazione" : "Installazione";
         ActionStatus.Text = $"{operation} in corso…";
+        operationsLog.Write(ActionStatus.Text);
         var closeForRemoval = uninstall && Path.TrimEndingDirectorySeparator(AppContext.BaseDirectory)
             .Equals(WindowsServiceControl.InstallPath, StringComparison.OrdinalIgnoreCase);
         var shuttingDown = false;
@@ -206,14 +233,17 @@ public partial class MainWindow : Window
                 (false, 3010) => "Riavvia Windows, poi riapri questo eseguibile e premi Installa.",
                 (false, _) => "Installazione interrotta. Consulta le istruzioni di installazione nel README."
             };
+            operationsLog.Write($"{ActionStatus.Text} Codice di uscita {process.ExitCode}.");
         }
         catch (Win32Exception error) when (error.NativeErrorCode == 1223)
         {
             ActionStatus.Text = $"{operation} annullata.";
+            operationsLog.Write(ActionStatus.Text);
         }
         catch (Exception error)
         {
             ActionStatus.Text = error.Message;
+            operationsLog.Write($"{operation} non riuscita. {error.Message}");
         }
         finally
         {
@@ -232,7 +262,9 @@ public partial class MainWindow : Window
 
         changing = true;
         SetActions(false, false);
-        ActionStatus.Text = enable ? "Attivazione in corso…" : "Disattivazione in corso…";
+        var operation = enable ? "Attivazione" : "Disattivazione";
+        ActionStatus.Text = $"{operation} in corso…";
+        operationsLog.Write(ActionStatus.Text);
         try
         {
             var executable = Path.Combine(WindowsServiceControl.InstallPath, "DSWinUnlock.exe");
@@ -240,15 +272,20 @@ public partial class MainWindow : Window
             start.ArgumentList.Add(enable ? "--enable-service" : "--disable-service");
             using var process = Process.Start(start) ?? throw new InvalidOperationException("Impossibile aprire il controllo del servizio.");
             await process.WaitForExitAsync();
-            ActionStatus.Text = process.ExitCode == 0 ? "" : "Operazione non completata.";
+            ActionStatus.Text = process.ExitCode == 0 ? "" : "Operazione non completata. Apri Log per i dettagli.";
+            operationsLog.Write(process.ExitCode == 0
+                ? $"{operation} completata."
+                : $"{operation} non completata. Codice di uscita {process.ExitCode}.");
         }
         catch (Win32Exception error) when (error.NativeErrorCode == 1223)
         {
             ActionStatus.Text = "Operazione annullata.";
+            operationsLog.Write($"{operation} annullata.");
         }
         catch (Exception error)
         {
             ActionStatus.Text = error.Message;
+            operationsLog.Write($"{operation} non riuscita. {error.Message}");
         }
         finally
         {

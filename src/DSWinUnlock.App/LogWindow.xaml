@@ -1,0 +1,20 @@
+<Window x:Class="DSWinUnlock.App.LogWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Log di DSWinUnlock" Icon="DSWinUnlock.ico" Width="760" Height="460"
+        MinWidth="400" MinHeight="250" WindowStartupLocation="CenterOwner">
+  <DockPanel Margin="16">
+    <WrapPanel DockPanel.Dock="Top" Margin="0,0,0,10">
+      <Label Content="_Log" Target="{Binding ElementName=SourceBox}" VerticalAlignment="Center" />
+      <ComboBox x:Name="SourceBox" DisplayMemberPath="Name" MinWidth="160"
+                Margin="0,0,8,0" VerticalContentAlignment="Center" />
+      <Button x:Name="RefreshButton" Content="_Aggiorna" Click="Refresh" Padding="12,5" Margin="0,0,8,0" />
+      <Button x:Name="CopyButton" Content="_Copia" Click="Copy" Padding="12,5" IsEnabled="False" />
+    </WrapPanel>
+    <TextBlock x:Name="Status" DockPanel.Dock="Bottom" Margin="0,8,0,0"
+               TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite" />
+    <TextBox x:Name="LogText" IsReadOnly="True" IsReadOnlyCaretVisible="True"
+             FontFamily="Consolas" FontSize="13" Padding="8" TextWrapping="Wrap"
+             VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Contenuto del log" />
+  </DockPanel>
+</Window>

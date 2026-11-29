@@ -7,7 +7,7 @@ namespace DSWinUnlock.Manager;
 internal sealed class UnlockService : ServiceBase
 {
     private readonly string stateFile = Path.Combine(AppContext.BaseDirectory, "status.txt");
-    private readonly ManagerLog log = new(Path.Combine(AppContext.BaseDirectory, "service.log"));
+    private readonly DiagnosticLog log = new(Path.Combine(AppContext.BaseDirectory, DiagnosticLog.ServiceFileName));
     private readonly ManagedController controller = new(AppContext.BaseDirectory);
     private CancellationTokenSource? cancellation;
     private Task? loop;

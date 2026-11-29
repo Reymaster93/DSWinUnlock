@@ -22,15 +22,20 @@ public partial class App : Application
         }
 
         ShutdownMode = ShutdownMode.OnExplicitShutdown;
+        var enabled = e.Args[0] == "--enable-service";
+        var operation = enabled ? "Attivazione del servizio" : "Disattivazione del servizio";
+        var log = new DiagnosticLog(DiagnosticLog.ControlPath);
         try
         {
-            await Task.Run(() => WindowsServiceControl.SetEnabled(e.Args[0] == "--enable-service"));
+            await Task.Run(() => WindowsServiceControl.SetEnabled(enabled));
+            log.Write($"{operation} completata.");
             Shutdown(0);
         }
         catch (Exception error)
         {
             var detail = error is AggregateException ? error.Message :
                 error.InnerException?.Message ?? error.Message;
+            log.Write($"{operation} non riuscita. {detail}");
             MessageBox.Show(detail, "DSWinUnlock", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
